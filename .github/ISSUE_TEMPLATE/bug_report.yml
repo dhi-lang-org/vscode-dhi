@@ -1,0 +1,42 @@
+name: Bug Report
+description: Report a compiler, LSP, syntax highlighting, or diagram preview bug in DHI Language Support.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue with **DHI Language Support**!
+  - type: dropdown
+    id: area
+    attributes:
+      label: Component / Area
+      options:
+        - Compiler / Diagnostics
+        - Diagram Layout / Routing
+        - Live Preview Canvas
+        - LSP (Autocomplete, Hover, Go-to-Definition, Semantic Tokens)
+        - Syntax Highlighting (TextMate)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Extension Version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the unexpected behavior or screenshot what went wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal `.dhi` Reproduction
+      description: Paste a minimal `.dhi` snippet that triggers the issue (if applicable).
+      render: dhi

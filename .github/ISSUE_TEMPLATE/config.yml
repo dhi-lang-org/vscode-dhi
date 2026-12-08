@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions & Discussions
+    url: https://github.com/dhi-lang-org/vscode-dhi/discussions
+    about: Ask questions, share diagrams, or discuss DHI language syntax and workflows.
+  - name: DHI Language Guide & Docs
+    url: https://dhi-lang.org/docs
+    about: Browse official syntax specifications, Four-Pillar rules, and diagnostic codes.
+  - name: Live Browser Sandbox
+    url: https://dhi-lang.org/sandbox
+    about: Reproduce or test minimal .dhi snippets directly in the browser.
