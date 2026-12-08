@@ -1,0 +1,43 @@
+dialect uml;
+
+uml::timing_diagram "SPI Sensor Bus Wake-Up & Telemetry Protocol" {
+    schema {
+        timeline @HostMpu [label: "Host Controller (Cortex-M4)"] {
+            state initial @STANDBY;
+            state @POLLING;
+            state @READING;
+        }
+
+        timeline @SensorNode [label: "Telemetry Sensor (I2C/SPI)"] {
+            state initial @DEEP_SLEEP;
+            state @WAKING;
+            state @TRANSMITTING;
+        }
+
+        timeline @SpiBus [label: "SPI Chip Select (CS) Bus"] {
+            state initial @IDLE;
+            state @ASSERTED;
+        }
+
+        value_line hex @DataBus;
+    }
+
+    flow {
+        HostMpu {
+            STANDBY on 10ms -> POLLING;
+            POLLING on 35ms -> READING;
+        }
+
+        SensorNode {
+            DEEP_SLEEP on 12ms -[max: 10ms]-> WAKING;
+            WAKING on 22ms -> TRANSMITTING;
+        }
+
+        SpiBus {
+            IDLE on 15ms -> ASSERTED;
+        }
+
+        HostMpu -[send: 10ms, recv: 12ms]-> SensorNode: "WAKEUP_PULSE";
+        HostMpu -[send: 14ms, recv: 15ms]-> SpiBus: "CS_ACTIVE";
+    }
+}

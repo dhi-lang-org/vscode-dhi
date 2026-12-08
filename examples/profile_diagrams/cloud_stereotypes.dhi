@@ -1,0 +1,34 @@
+dialect uml;
+
+uml::profile_diagram "Cloud Architecture Stereotypes & Metamodel Profile" {
+    schema {
+        profile @CloudNativeProfile [label: "Cloud-Native Infrastructure Profile"] {
+            metaclass @Component;
+            metaclass @Class;
+            metaclass @Node;
+
+            stereotype @Microservice [label: "«microservice»"] {
+                pub runtime: String;
+                pub replicaCount: Integer = 3;
+                pub isStateless: bool = true;
+            }
+
+            stereotype @DatabaseInstance [label: "«database_instance»"] {
+                pub engine: String;
+                pub encrypted: bool = true;
+                pub backupWindowHours: Integer = 24;
+            }
+
+            stereotype @ServerlessFunction [label: "«serverless»"] {
+                pub memoryMb: Integer = 512;
+                pub timeoutSeconds: Integer = 30;
+            }
+        }
+    }
+
+    flow {
+        Microservice -> extends metaclass Component;
+        DatabaseInstance -> extends metaclass Node;
+        ServerlessFunction -> extends metaclass Component;
+    }
+}

@@ -1,0 +1,38 @@
+dialect uml;
+use uml::meta;
+
+uml::package_diagram "Clean Architecture Layer Governance" {
+    schema {
+        #[meta::tag("layer:0:domain")]
+        package layer @Domain [label: "Core Domain Layer"] {
+            package module @Entities [label: "Domain Entities"];
+            package module @ValueObjects [label: "Value Objects"];
+            package module @DomainServices [label: "Domain Services"];
+        }
+
+        #[meta::tag("layer:1:application")]
+        package layer @Application [label: "Application Use Cases (CQRS)"] {
+            package module @Commands [label: "Command Handlers"];
+            package module @Queries [label: "Query Projections"];
+        }
+
+        #[meta::tag("layer:2:infrastructure")]
+        package layer @Infrastructure [label: "Infrastructure & External Adapters"] {
+            package module @Persistence [label: "PostgreSQL DAO"];
+            package module @Messaging [label: "Kafka Event Publisher"];
+        }
+
+        #[meta::tag("layer:2:presentation")]
+        package layer @Presentation [label: "Presentation & REST API"] {
+            package module @Controllers [label: "HTTP Endpoints"];
+            package module @Dtos [label: "Request/Response DTOs"];
+        }
+    }
+
+    flow {
+        Presentation -> import Application;
+        Application -> import Domain;
+        Infrastructure -> access Domain;
+        Infrastructure -> import Application;
+    }
+}

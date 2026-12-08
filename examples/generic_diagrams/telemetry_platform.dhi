@@ -1,0 +1,73 @@
+// Canonical Generic Diagram Reference Architecture (RFC-021)
+// Dialect-free core diagram: no 'dialect uml;' needed!
+diagram "Real-Time Telemetry & Analytics Platform" {
+
+    schema {
+        // Design tokens for reusable port docking
+        let BUS_TX = [dock: "right"];
+        let BUS_RX = [dock: "left"];
+
+        // 1. External Ingestion Layer (Default 'box' shape)
+        node @EdgeGateway [label: "Edge API Gateway"] {
+            port in  @in_http   [dock: "left",  label: "HTTPS 443"];
+            port out @out_event [dock: "right", label: "Event Stream"];
+        }
+
+        // 2. High-Throughput Ingestion Bus
+        node cylinder @KafkaCluster [label: "Apache Kafka Ingestion Cluster"] {
+            port in  @rx_telemetry [...BUS_RX, label: "Partition 0..31"];
+            port out @tx_stream    [...BUS_TX, label: "Cleaned Stream"];
+            port out @tx_audit     [dock: "bottom", label: "Cold Archive"];
+        }
+
+        // 3. Internal Cloud VPC (Microservices Processing)
+        group vpc @compute_vpc [label: "Core Processing VPC"] {
+            node rounded @StreamProcessor [label: "Flink Stream Processor"] {
+                port in  @rx_events   [dock: "left"];
+                port out @tx_enriched [dock: "right"];
+                port out @tx_alert    [dock: "top"];
+                port out @tx_dlq      [dock: "bottom"];
+            }
+
+            node @EnrichmentService [label: "ML Enrichment Engine"] {
+                port in  @rx_raw   [dock: "left"];
+                port out @tx_clean [dock: "right"];
+            }
+        }
+
+        // 4. Persistence Tier
+        node pill @OperationalDB [label: "TimescaleDB Operational State"] {
+            port in @rx_write [dock: "left"];
+            port out @tx_replica [dock: "bottom"];
+        }
+
+        node cloud @ColdStorage [label: "AWS S3 Cold Parquet Lake"] {
+            port in @rx_bulk [dock: "top"];
+        }
+
+        // 5. Downstream Satellite Alerting & Dead-Letter
+        node hexagon @PagerDuty [label: "PagerDuty Incident Gateway"] {
+            port in @rx_trigger [dock: "bottom"];
+        }
+
+        node diamond @DeadLetter [label: "Dead Letter Dead-Drop"] {
+            port in @rx_quarantine [dock: "top"];
+        }
+    }
+
+    flow {
+        // Ingestion & Event Distribution
+        EdgeGateway.out_event -> KafkaCluster.rx_telemetry;
+        KafkaCluster.tx_stream -> compute_vpc.StreamProcessor.rx_events;
+
+        // Microservices Interconnect inside VPC
+        compute_vpc.StreamProcessor.tx_enriched -> compute_vpc.EnrichmentService.rx_raw;
+        compute_vpc.EnrichmentService.tx_clean -> OperationalDB.rx_write;
+
+        // Satellite & Boundary Dispatches
+        compute_vpc.StreamProcessor.tx_alert -> PagerDuty.rx_trigger;
+        compute_vpc.StreamProcessor.tx_dlq -> DeadLetter.rx_quarantine;
+        KafkaCluster.tx_audit -> ColdStorage.rx_bulk;
+        OperationalDB.tx_replica -> ColdStorage.rx_bulk;
+    }
+}

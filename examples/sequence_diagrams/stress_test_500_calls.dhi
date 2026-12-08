@@ -1,0 +1,644 @@
+dialect uml;
+uml::sequence_diagram "Enterprise High-Throughput Stress Test (500+ Calls)" {
+    schema {
+        lifeline actor @Client       [label: "Client"];
+        lifeline service @Gateway    [label: "API Gateway"];
+        lifeline service @Auth       [label: "Auth Service"];
+        lifeline service @OrderSvc   [label: "Order Service"];
+        lifeline service @PaySvc     [label: "Payment Service"];
+        lifeline service @StockSvc   [label: "Stock Service"];
+        lifeline queue @Queue        [label: "Event Bus"];
+        lifeline service @Analytics  [label: "Analytics Engine"];
+        lifeline database @PrimaryDB [label: "Primary DB"];
+        lifeline database @CacheDB   [label: "Redis Cache"];
+    }
+
+    flow {
+        phase "Phase 1: Session Warming & Token Validation (Calls 1-100)";
+
+        Client -> Gateway.initBatch: "Initialize Batch Requests" => "Batch Ready";
+
+        Analytics.logMetric {}
+
+        Gateway.initBatch {
+            -> Auth.validateToken: "Validate JWT Token" => "Token Valid";
+            Auth.validateToken {
+                -> CacheDB.get: "GET session:token_1" => "Session Cached";
+                -> self.checkPermissions: "Check RBAC Permissions";
+                -> self.auditAccess: "Log Auth Access";
+                note [on: Auth, pos: left] "Token PASS";
+            }
+
+            gap md;
+            loop "Session Refresh Loop (20x)" {
+                -> CacheDB.get: "GET session:user_1" => "Hit";
+                -> Auth.verifySession: "Verify user_1" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_1";
+                    -> async Analytics.logMetric: "session_touch_1";
+                }
+                -> CacheDB.get: "GET session:user_2" => "Hit";
+                -> Auth.verifySession: "Verify user_2" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_2";
+                    -> async Analytics.logMetric: "session_touch_2";
+                }
+                -> CacheDB.get: "GET session:user_3" => "Hit";
+                -> Auth.verifySession: "Verify user_3" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_3";
+                    -> async Analytics.logMetric: "session_touch_3";
+                }
+                -> CacheDB.get: "GET session:user_4" => "Hit";
+                -> Auth.verifySession: "Verify user_4" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_4";
+                    -> async Analytics.logMetric: "session_touch_4";
+                }
+                -> CacheDB.get: "GET session:user_5" => "Hit";
+                -> Auth.verifySession: "Verify user_5" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_5";
+                    -> async Analytics.logMetric: "session_touch_5";
+                }
+                -> CacheDB.get: "GET session:user_6" => "Hit";
+                -> Auth.verifySession: "Verify user_6" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_6";
+                    -> async Analytics.logMetric: "session_touch_6";
+                }
+                -> CacheDB.get: "GET session:user_7" => "Hit";
+                -> Auth.verifySession: "Verify user_7" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_7";
+                    -> async Analytics.logMetric: "session_touch_7";
+                }
+                -> CacheDB.get: "GET session:user_8" => "Hit";
+                -> Auth.verifySession: "Verify user_8" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_8";
+                    -> async Analytics.logMetric: "session_touch_8";
+                }
+                -> CacheDB.get: "GET session:user_9" => "Hit";
+                -> Auth.verifySession: "Verify user_9" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_9";
+                    -> async Analytics.logMetric: "session_touch_9";
+                }
+                -> CacheDB.get: "GET session:user_10" => "Hit";
+                -> Auth.verifySession: "Verify user_10" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_10";
+                    -> async Analytics.logMetric: "session_touch_10";
+                }
+                -> CacheDB.get: "GET session:user_11" => "Hit";
+                -> Auth.verifySession: "Verify user_11" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_11";
+                    -> async Analytics.logMetric: "session_touch_11";
+                }
+                -> CacheDB.get: "GET session:user_12" => "Hit";
+                -> Auth.verifySession: "Verify user_12" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_12";
+                    -> async Analytics.logMetric: "session_touch_12";
+                }
+                -> CacheDB.get: "GET session:user_13" => "Hit";
+                -> Auth.verifySession: "Verify user_13" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_13";
+                    -> async Analytics.logMetric: "session_touch_13";
+                }
+                -> CacheDB.get: "GET session:user_14" => "Hit";
+                -> Auth.verifySession: "Verify user_14" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_14";
+                    -> async Analytics.logMetric: "session_touch_14";
+                }
+                -> CacheDB.get: "GET session:user_15" => "Hit";
+                -> Auth.verifySession: "Verify user_15" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_15";
+                    -> async Analytics.logMetric: "session_touch_15";
+                }
+                -> CacheDB.get: "GET session:user_16" => "Hit";
+                -> Auth.verifySession: "Verify user_16" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_16";
+                    -> async Analytics.logMetric: "session_touch_16";
+                }
+                -> CacheDB.get: "GET session:user_17" => "Hit";
+                -> Auth.verifySession: "Verify user_17" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_17";
+                    -> async Analytics.logMetric: "session_touch_17";
+                }
+                -> CacheDB.get: "GET session:user_18" => "Hit";
+                -> Auth.verifySession: "Verify user_18" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_18";
+                    -> async Analytics.logMetric: "session_touch_18";
+                }
+                -> CacheDB.get: "GET session:user_19" => "Hit";
+                -> Auth.verifySession: "Verify user_19" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_19";
+                    -> async Analytics.logMetric: "session_touch_19";
+                }
+                -> CacheDB.get: "GET session:user_20" => "Hit";
+                -> Auth.verifySession: "Verify user_20" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_20";
+                    -> async Analytics.logMetric: "session_touch_20";
+                }
+                -> CacheDB.get: "GET session:user_21" => "Hit";
+                -> Auth.verifySession: "Verify user_21" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_21";
+                    -> async Analytics.logMetric: "session_touch_21";
+                }
+                -> CacheDB.get: "GET session:user_22" => "Hit";
+                -> Auth.verifySession: "Verify user_22" => "Session OK";
+                Auth.verifySession {
+                    -> self.touchSession: "Touch TTL user_22";
+                    -> async Analytics.logMetric: "session_touch_22";
+                }
+
+                opt "Optional Revocation Check" {
+                    -> Auth.checkRevocation: "Check Revoked CRL" => "Not Revoked";
+                }
+            }
+        }
+
+        phase "Phase 2: Bulk Inventory Locking & Order Creation (Calls 101-250)";
+
+        Client -> OrderSvc.createBulkOrders: "Process Bulk Cart" => "Bulk Orders Created";
+
+        OrderSvc.createBulkOrders {
+            -> StockSvc.lockInventory: "Reserve Stock Items" => "Stock Reserved";
+            StockSvc.lockInventory {
+                note [on: StockSvc, pos: right] "Acquiring DB Locks";
+                alt "Stock Sufficient" {
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=1" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=1" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 1" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_1";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=2" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=2" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 2" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_2";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=3" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=3" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 3" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_3";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=4" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=4" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 4" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_4";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=5" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=5" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 5" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_5";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=6" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=6" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 6" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_6";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=7" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=7" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 7" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_7";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=8" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=8" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 8" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_8";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=9" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=9" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 9" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_9";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=10" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=10" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 10" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_10";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=11" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=11" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 11" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_11";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=12" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=12" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 12" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_12";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=13" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=13" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 13" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_13";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=14" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=14" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 14" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_14";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=15" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=15" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 15" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_15";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=16" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=16" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 16" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_16";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=17" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=17" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 17" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_17";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=18" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=18" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 18" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_18";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=19" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=19" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 19" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_19";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=20" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=20" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 20" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_20";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=21" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=21" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 21" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_21";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=22" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=22" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 22" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_22";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=23" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=23" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 23" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_23";
+                    }
+                    -> PrimaryDB.exec: "SELECT stock FROM items WHERE id=24" => "Stock Available";
+                    -> PrimaryDB.exec: "UPDATE stock SET qty = qty - 1 WHERE id=24" => "Row Updated";
+                    -> StockSvc.auditStock: "Audit Item 24" => "Audit OK";
+                    StockSvc.auditStock {
+                        -> self.calculateReorder: "Check Reorder Level";
+                        -> async Queue.publish: "item.stock_changed_24";
+                    }
+
+                } else "Stock Out" {
+                    -> StockSvc.releaseLocks: "Release All Locks";
+                    note [on: OrderSvc, pos: right] "Abort Order";
+                }
+            }
+        }
+
+        phase "Phase 3: High-Frequency Payment Processing & Fraud Checks (Calls 251-400)";
+
+        Client -> PaySvc.processBatchPayments: "Process 25 Transactions" => "25 Payments Settled";
+
+        PaySvc.processBatchPayments {
+            -> PaySvc.authorizeCard: "Auth Card txn_1" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_1";
+                -> CacheDB.get: "GET fraud_score:1" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (1)" => "Inserted";
+                -> async Queue.publish: "payment.settled_1";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_2" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_2";
+                -> CacheDB.get: "GET fraud_score:2" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (2)" => "Inserted";
+                -> async Queue.publish: "payment.settled_2";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_3" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_3";
+                -> CacheDB.get: "GET fraud_score:3" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (3)" => "Inserted";
+                -> async Queue.publish: "payment.settled_3";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_4" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_4";
+                -> CacheDB.get: "GET fraud_score:4" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (4)" => "Inserted";
+                -> async Queue.publish: "payment.settled_4";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_5" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_5";
+                -> CacheDB.get: "GET fraud_score:5" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (5)" => "Inserted";
+                -> async Queue.publish: "payment.settled_5";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_6" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_6";
+                -> CacheDB.get: "GET fraud_score:6" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (6)" => "Inserted";
+                -> async Queue.publish: "payment.settled_6";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_7" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_7";
+                -> CacheDB.get: "GET fraud_score:7" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (7)" => "Inserted";
+                -> async Queue.publish: "payment.settled_7";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_8" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_8";
+                -> CacheDB.get: "GET fraud_score:8" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (8)" => "Inserted";
+                -> async Queue.publish: "payment.settled_8";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_9" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_9";
+                -> CacheDB.get: "GET fraud_score:9" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (9)" => "Inserted";
+                -> async Queue.publish: "payment.settled_9";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_10" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_10";
+                -> CacheDB.get: "GET fraud_score:10" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (10)" => "Inserted";
+                -> async Queue.publish: "payment.settled_10";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_11" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_11";
+                -> CacheDB.get: "GET fraud_score:11" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (11)" => "Inserted";
+                -> async Queue.publish: "payment.settled_11";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_12" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_12";
+                -> CacheDB.get: "GET fraud_score:12" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (12)" => "Inserted";
+                -> async Queue.publish: "payment.settled_12";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_13" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_13";
+                -> CacheDB.get: "GET fraud_score:13" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (13)" => "Inserted";
+                -> async Queue.publish: "payment.settled_13";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_14" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_14";
+                -> CacheDB.get: "GET fraud_score:14" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (14)" => "Inserted";
+                -> async Queue.publish: "payment.settled_14";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_15" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_15";
+                -> CacheDB.get: "GET fraud_score:15" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (15)" => "Inserted";
+                -> async Queue.publish: "payment.settled_15";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_16" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_16";
+                -> CacheDB.get: "GET fraud_score:16" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (16)" => "Inserted";
+                -> async Queue.publish: "payment.settled_16";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_17" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_17";
+                -> CacheDB.get: "GET fraud_score:17" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (17)" => "Inserted";
+                -> async Queue.publish: "payment.settled_17";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_18" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_18";
+                -> CacheDB.get: "GET fraud_score:18" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (18)" => "Inserted";
+                -> async Queue.publish: "payment.settled_18";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_19" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_19";
+                -> CacheDB.get: "GET fraud_score:19" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (19)" => "Inserted";
+                -> async Queue.publish: "payment.settled_19";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_20" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_20";
+                -> CacheDB.get: "GET fraud_score:20" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (20)" => "Inserted";
+                -> async Queue.publish: "payment.settled_20";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_21" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_21";
+                -> CacheDB.get: "GET fraud_score:21" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (21)" => "Inserted";
+                -> async Queue.publish: "payment.settled_21";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_22" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_22";
+                -> CacheDB.get: "GET fraud_score:22" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (22)" => "Inserted";
+                -> async Queue.publish: "payment.settled_22";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_23" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_23";
+                -> CacheDB.get: "GET fraud_score:23" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (23)" => "Inserted";
+                -> async Queue.publish: "payment.settled_23";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_24" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_24";
+                -> CacheDB.get: "GET fraud_score:24" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (24)" => "Inserted";
+                -> async Queue.publish: "payment.settled_24";
+            }
+            -> PaySvc.authorizeCard: "Auth Card txn_25" => "200 Approved";
+            PaySvc.authorizeCard {
+                -> self.riskCheck: "Risk Check txn_25";
+                -> CacheDB.get: "GET fraud_score:25" => "Score LOW";
+                -> PrimaryDB.exec: "INSERT INTO payments VALUES (25)" => "Inserted";
+                -> async Queue.publish: "payment.settled_25";
+            }
+        }
+
+        phase "Phase 4: Data Reconciliation, Cache Sync & Final Audit (Calls 401-510)";
+
+        Client -> Analytics.runReconciliation: "Execute Nightly Recon" => "Recon Completed";
+
+        Analytics.runReconciliation {
+            par "DB Sync" {
+                    -> PrimaryDB.exec: "SELECT count(*) FROM sales_part_1" => "Part 1 Count";
+                    -> CacheDB.set: "SET recon:part_1" => "OK";
+                    -> PrimaryDB.exec: "SELECT count(*) FROM sales_part_2" => "Part 2 Count";
+                    -> CacheDB.set: "SET recon:part_2" => "OK";
+                    -> PrimaryDB.exec: "SELECT count(*) FROM sales_part_3" => "Part 3 Count";
+                    -> CacheDB.set: "SET recon:part_3" => "OK";
+                    -> PrimaryDB.exec: "SELECT count(*) FROM sales_part_4" => "Part 4 Count";
+                    -> CacheDB.set: "SET recon:part_4" => "OK";
+                    -> PrimaryDB.exec: "SELECT count(*) FROM sales_part_5" => "Part 5 Count";
+                    -> CacheDB.set: "SET recon:part_5" => "OK";
+                    -> PrimaryDB.exec: "SELECT count(*) FROM sales_part_6" => "Part 6 Count";
+                    -> CacheDB.set: "SET recon:part_6" => "OK";
+                    -> PrimaryDB.exec: "SELECT count(*) FROM sales_part_7" => "Part 7 Count";
+                    -> CacheDB.set: "SET recon:part_7" => "OK";
+                    -> PrimaryDB.exec: "SELECT count(*) FROM sales_part_8" => "Part 8 Count";
+                    -> CacheDB.set: "SET recon:part_8" => "OK";
+                    -> PrimaryDB.exec: "SELECT count(*) FROM sales_part_9" => "Part 9 Count";
+                    -> CacheDB.set: "SET recon:part_9" => "OK";
+                    -> PrimaryDB.exec: "SELECT count(*) FROM sales_part_10" => "Part 10 Count";
+                    -> CacheDB.set: "SET recon:part_10" => "OK";
+                    -> PrimaryDB.exec: "SELECT count(*) FROM sales_part_11" => "Part 11 Count";
+                    -> CacheDB.set: "SET recon:part_11" => "OK";
+                    -> PrimaryDB.exec: "SELECT count(*) FROM sales_part_12" => "Part 12 Count";
+                    -> CacheDB.set: "SET recon:part_12" => "OK";
+                    -> PrimaryDB.exec: "SELECT count(*) FROM sales_part_13" => "Part 13 Count";
+                    -> CacheDB.set: "SET recon:part_13" => "OK";
+                    -> PrimaryDB.exec: "SELECT count(*) FROM sales_part_14" => "Part 14 Count";
+                    -> CacheDB.set: "SET recon:part_14" => "OK";
+                    -> PrimaryDB.exec: "SELECT count(*) FROM sales_part_15" => "Part 15 Count";
+                    -> CacheDB.set: "SET recon:part_15" => "OK";
+            } also "Cache Flush" {
+                    -> CacheDB.get: "GET cache_key_1" => "Val_1";
+                    -> CacheDB.set: "SET cache_key_1 fresh" => "OK";
+                    -> CacheDB.get: "GET cache_key_2" => "Val_2";
+                    -> CacheDB.set: "SET cache_key_2 fresh" => "OK";
+                    -> CacheDB.get: "GET cache_key_3" => "Val_3";
+                    -> CacheDB.set: "SET cache_key_3 fresh" => "OK";
+                    -> CacheDB.get: "GET cache_key_4" => "Val_4";
+                    -> CacheDB.set: "SET cache_key_4 fresh" => "OK";
+                    -> CacheDB.get: "GET cache_key_5" => "Val_5";
+                    -> CacheDB.set: "SET cache_key_5 fresh" => "OK";
+                    -> CacheDB.get: "GET cache_key_6" => "Val_6";
+                    -> CacheDB.set: "SET cache_key_6 fresh" => "OK";
+                    -> CacheDB.get: "GET cache_key_7" => "Val_7";
+                    -> CacheDB.set: "SET cache_key_7 fresh" => "OK";
+                    -> CacheDB.get: "GET cache_key_8" => "Val_8";
+                    -> CacheDB.set: "SET cache_key_8 fresh" => "OK";
+                    -> CacheDB.get: "GET cache_key_9" => "Val_9";
+                    -> CacheDB.set: "SET cache_key_9 fresh" => "OK";
+                    -> CacheDB.get: "GET cache_key_10" => "Val_10";
+                    -> CacheDB.set: "SET cache_key_10 fresh" => "OK";
+                    -> CacheDB.get: "GET cache_key_11" => "Val_11";
+                    -> CacheDB.set: "SET cache_key_11 fresh" => "OK";
+                    -> CacheDB.get: "GET cache_key_12" => "Val_12";
+                    -> CacheDB.set: "SET cache_key_12 fresh" => "OK";
+                    -> CacheDB.get: "GET cache_key_13" => "Val_13";
+                    -> CacheDB.set: "SET cache_key_13 fresh" => "OK";
+                    -> CacheDB.get: "GET cache_key_14" => "Val_14";
+                    -> CacheDB.set: "SET cache_key_14 fresh" => "OK";
+                    -> CacheDB.get: "GET cache_key_15" => "Val_15";
+                    -> CacheDB.set: "SET cache_key_15 fresh" => "OK";
+            }
+
+            gap lg;
+            loop "Audit Verification (10x)" {
+                -> PrimaryDB.exec: "VERIFY audit_row_1" => "Valid";
+                -> self.verifyHash: "Verify SHA256_1";
+                -> PrimaryDB.exec: "VERIFY audit_row_2" => "Valid";
+                -> self.verifyHash: "Verify SHA256_2";
+                -> PrimaryDB.exec: "VERIFY audit_row_3" => "Valid";
+                -> self.verifyHash: "Verify SHA256_3";
+                -> PrimaryDB.exec: "VERIFY audit_row_4" => "Valid";
+                -> self.verifyHash: "Verify SHA256_4";
+                -> PrimaryDB.exec: "VERIFY audit_row_5" => "Valid";
+                -> self.verifyHash: "Verify SHA256_5";
+                -> PrimaryDB.exec: "VERIFY audit_row_6" => "Valid";
+                -> self.verifyHash: "Verify SHA256_6";
+                -> PrimaryDB.exec: "VERIFY audit_row_7" => "Valid";
+                -> self.verifyHash: "Verify SHA256_7";
+                -> PrimaryDB.exec: "VERIFY audit_row_8" => "Valid";
+                -> self.verifyHash: "Verify SHA256_8";
+                -> PrimaryDB.exec: "VERIFY audit_row_9" => "Valid";
+                -> self.verifyHash: "Verify SHA256_9";
+                -> PrimaryDB.exec: "VERIFY audit_row_10" => "Valid";
+                -> self.verifyHash: "Verify SHA256_10";
+            }
+        }
+
+        gap md;
+        note [on: Client, pos: right] "End of 500+ Call Stress Test Suite";
+        Auth.checkRevocation {
+            // TODO: Implement sequence flow
+        }
+    }
+
+    theme {
+        edge: [stroke: [color: "#64748b", width: 1.5]];
+    }
+}

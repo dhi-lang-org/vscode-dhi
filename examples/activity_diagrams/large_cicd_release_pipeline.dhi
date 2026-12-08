@@ -1,0 +1,261 @@
+dialect uml;
+use uml::meta;
+use uml::ops;
+use uml::contracts;
+
+uml::activity_diagram "Enterprise GitOps Release & Kubernetes Deployment Pipeline" {
+    schema {
+        // Control routing & lifecycle nodes
+        control initial @StartPipeline;
+        control decision @CheckUnitTests       [label: "Tests Passing?"];
+        control fork @ForkStaticAnalysis;
+        control join @JoinStaticAnalysis {
+            spec: and;
+        }
+        control decision @CheckSecurityGates   [label: "Zero High/Critical CVEs?"];
+        control decision @CheckCanaryHealth    [label: "Error Budget Healthy?"];
+        control merge @MergeAbortPipeline      [label: "Abort Triggers"];
+        control flow_final @PipelineFailed;
+        control final @PipelineSucceeded;
+
+        // Central buffers and persistent datastore objects
+        #[meta::security(tier: "internal")]
+        #[contracts::assert("Tagged")]
+        object @GitCommitPayload : git::Commit;
+
+        #[meta::security(tier: "confidential")]
+        #[contracts::assert("Signed")]
+        object @ContainerArtifact : oci::Image;
+
+        #[meta::security(tier: "restricted")]
+        object datastore @SecurityAuditLog : sec::AuditReport;
+
+        #[meta::security(tier: "internal")]
+        #[contracts::assert("Rendered")]
+        object @DeploymentSpec : k8s::DeploymentManifest;
+
+        // Swimlane 1: Software Engineer / Workspace
+        #[meta::owner(team: "platform-engineering")]
+        frame partition @developer [label: "Software Engineer"] {
+            action @PushReleaseTag     [label: "Push Git Semantic Release Tag"] {
+                pin out @commit: git::Commit;
+            }
+            action @NotifyFailure      [label: "Send Failure Notification to Slack"];
+        }
+
+        // Swimlane 2: CI Engine & Build Cluster
+        #[meta::owner(team: "ci-infrastructure")]
+        #[meta::security(tier: "internal")]
+        frame partition @build_system [label: "CI Build & Test Engine"] {
+            #[ops::timeout("300s")]
+            action @RunTestSuite       [label: "Execute Unit & Integration Suites"] {
+                pin in @commit: git::Commit;
+            }
+
+            #[ops::timeout("600s")]
+            action @CompileAndBuildImage [label: "Build Multi-Arch Container Image"] {
+                pin in @commit: git::Commit;
+                pin out @image: oci::Image;
+            }
+        }
+
+        // Swimlane 3: Security & Governance Perimeter
+        #[meta::owner(team: "infosec-governance")]
+        #[meta::security(tier: "pci-dss")]
+        frame partition @security_gate [label: "Automated Security Perimeter"] {
+            action @StaticVulnerabilityScan [label: "Trivy / Snyk CVE Vulnerability Scan"] {
+                pin in @image: oci::Image;
+            }
+
+            action @LicenseComplianceAudit  [label: "SPDX License Compatibility Audit"] {
+                pin in @image: oci::Image;
+            }
+
+            action @SignContainerImage      [label: "Cosign / Sigstore Keyless Image Signing"] {
+                pin in @image: oci::Image;
+            }
+
+            action @RenderK8sManifests      [label: "Kustomize Hydrate & Helm Templating"] {
+                pin out @manifest: k8s::DeploymentManifest;
+            }
+        }
+
+        // Swimlane 4: Production Cloud Infrastructure
+        #[meta::owner(team: "sre-core", oncall: "pagerduty:prod-sre")]
+        #[meta::security(tier: "production")]
+        frame partition @kubernetes_cluster [label: "Production Kubernetes Cluster"] {
+            action @ApplyCanaryTraffic    [label: "Shift 5% Ingress Traffic to Canary"] {
+                pin in @manifest: k8s::DeploymentManifest;
+            }
+
+            action time_event @AwaitSloStabilization [label: "Canary Bake Window (10m)"] {
+                duration: "10m";
+            }
+
+            action send_signal @BroadcastReleaseAlert [label: "Broadcast Deployment Event"] {
+                signal: ReleaseDeployed;
+            }
+
+            action @PromoteToProduction   [label: "Promote 100% Traffic & Retire Old ReplicaSet"];
+
+            action @RollbackDeployment    [label: "Immediate Ingress Rollback & Evict Canary"];
+        }
+    }
+
+    flow {
+        // ─────────────────────────────────────────────────────────────────
+        // Phase 1: Ingress & Validation
+        // ─────────────────────────────────────────────────────────────────
+        StartPipeline -> PushReleaseTag;
+        PushReleaseTag.commit -> GitCommitPayload;
+        GitCommitPayload -> RunTestSuite.commit;
+
+        RunTestSuite -> CheckUnitTests;
+
+        CheckUnitTests {
+            if tests.pass == true -> CompileAndBuildImage;
+            else -> MergeAbortPipeline;
+        }
+
+        // ─────────────────────────────────────────────────────────────────
+        // Phase 2: Build & Concurrent Security Scanning (Fork & Join)
+        // ─────────────────────────────────────────────────────────────────
+        GitCommitPayload -> CompileAndBuildImage.commit;
+        CompileAndBuildImage.image -> ContainerArtifact;
+
+        ContainerArtifact -> ForkStaticAnalysis;
+
+        ForkStaticAnalysis {
+            -> StaticVulnerabilityScan;
+            -> LicenseComplianceAudit;
+        }
+
+        ContainerArtifact -> StaticVulnerabilityScan.image;
+        ContainerArtifact -> LicenseComplianceAudit.image;
+
+        StaticVulnerabilityScan -> JoinStaticAnalysis;
+        LicenseComplianceAudit -> JoinStaticAnalysis;
+
+        JoinStaticAnalysis -> CheckSecurityGates;
+
+        CheckSecurityGates {
+            if cve.high == 0 -> SignContainerImage;
+            else -> MergeAbortPipeline;
+        }
+
+        SignContainerImage -> SecurityAuditLog;
+        SignContainerImage -> RenderK8sManifests;
+
+        // ─────────────────────────────────────────────────────────────────
+        // Phase 3: Canary Deployment & Interruptible Monitoring
+        // ─────────────────────────────────────────────────────────────────
+        RenderK8sManifests.manifest -> DeploymentSpec;
+        DeploymentSpec -> ApplyCanaryTraffic.manifest;
+
+        region interruptible @CanaryDeploymentZone {
+            ApplyCanaryTraffic -> AwaitSloStabilization;
+        }
+
+        note @CanarySla [on: CanaryDeploymentZone, pos: left] "Strict automated rollback if P99 > 250ms or Error Budget < 99.9%";
+
+        // Interrupt flow: abnormal latency anomaly aborts canary immediately
+        CanaryDeploymentZone -> interrupt RollbackDeployment;
+
+        AwaitSloStabilization -> CheckCanaryHealth;
+
+        CheckCanaryHealth {
+            if slo.healthy == true -> PromoteToProduction;
+            else -> RollbackDeployment;
+        }
+
+        RollbackDeployment -> MergeAbortPipeline;
+
+        PromoteToProduction -> BroadcastReleaseAlert;
+        BroadcastReleaseAlert -> PipelineSucceeded;
+
+        // ─────────────────────────────────────────────────────────────────
+        // Abort & Failure Convergence
+        // ─────────────────────────────────────────────────────────────────
+        MergeAbortPipeline -> NotifyFailure;
+        NotifyFailure -> PipelineFailed;
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // Kinematic 2D Coordinates & Multi-Swimlane Alignment
+    // ─────────────────────────────────────────────────────────────────
+    layout {
+        let GAP = 40;
+
+        reference DeveloperSpine: column [gap: GAP, align: center, spring: local] {
+            control @StartPipeline
+            action @PushReleaseTag
+            object @GitCommitPayload
+            control @MergeAbortPipeline
+            action @NotifyFailure
+            control @PipelineFailed
+        }
+
+        branch BuildSpine: column [gap: GAP, align: center] {
+            action @RunTestSuite
+            control @CheckUnitTests
+            action @CompileAndBuildImage
+            object @ContainerArtifact
+
+        }
+
+        branch SecuritySpine: column [gap: GAP, align: center] {
+            control @ForkStaticAnalysis
+            action @StaticVulnerabilityScan
+            action @LicenseComplianceAudit
+            control @JoinStaticAnalysis
+            control @CheckSecurityGates
+            action @SignContainerImage
+            object @SecurityAuditLog
+            action @RenderK8sManifests
+            object @DeploymentSpec
+        }
+
+        branch ProductionSpine: column [gap: GAP, align: center] {
+            action @ApplyCanaryTraffic
+            action @AwaitSloStabilization
+            control @CheckCanaryHealth
+            action @RollbackDeployment
+            action @PromoteToProduction
+            action @BroadcastReleaseAlert
+            control @PipelineSucceeded
+        }
+
+        // Kinematic Waterline Bridges across Swimlanes
+        joint CommitBridge: row [align: middle, row_gap: 100] {
+            object @GitCommitPayload
+            action @RunTestSuite
+        }
+
+        joint BuildBridge: row [align: middle, row_gap: 100] {
+            object @ContainerArtifact
+            control @ForkStaticAnalysis
+        }
+
+        joint ManifestBridge: row [align: middle, row_gap: 150] {
+            object @DeploymentSpec
+            action @ApplyCanaryTraffic
+        }
+
+        joint AbortBridge: row [align: middle] {
+            control @MergeAbortPipeline
+            action @NotifyFailure
+            action @BroadcastReleaseAlert
+        }
+
+        // Companion Pin Note Displacement
+        // note CanarySla { offset_x: 93, offset_y: -172 }
+    }
+
+    theme {
+        frame partition:  [header: [fill: "#181825", color: "#cdd6f4"], border: [color: "#313244"]];
+        action:           [fill: "#1e1e2e", border: [color: "#89b4fa", radius: 8]];
+        pin:              [fill: "#313244", border: [color: "#89b4fa"], size: 8];
+        control decision: [fill: "#f9e2af", border: [color: "#fab387"]];
+        object:           [fill: "#11111b", border: [color: "#a6e3a1", dash: dashed]];
+    }
+}

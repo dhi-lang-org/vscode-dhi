@@ -1,0 +1,181 @@
+dialect uml;
+use uml::contracts;
+
+uml::class_diagram "RPG Game Entity & Combat System" {
+    schema {
+        frame subsystem @mechanics [label: "Combat & Interaction Contracts"] {
+            interface @IDamageable [label: "Damageable Contract"] {
+                pub takeDamage(amount: Float, damageType: DamageType): void;
+                pub isAlive(): bool;
+            }
+
+            interface @IInteractable [label: "Interactable Contract"] {
+                pub interact(initiator: Character): bool;
+                pub getPromptText(): String;
+            }
+
+            interface @IEquippable [label: "Equippable Contract"] {
+                pub onEquip(bearer: Character): void;
+                pub onUnequip(bearer: Character): void;
+            }
+
+            enum @DamageType [label: "Damage Type"] {
+                PHYSICAL;
+                MAGICAL;
+                FIRE;
+                COLD;
+                LIGHTNING;
+                POISON;
+            }
+
+            enum @Faction [label: "Entity Faction"] {
+                PLAYER;
+                ALLIED;
+                NEUTRAL;
+                HOSTILE;
+            }
+        }
+
+        frame subsystem @coreEntities [label: "Entity Hierarchy"] {
+            class abstract @GameEntity [label: "Game Entity"] {
+                pub entityId: String;
+                pub posX: Float;
+                pub posY: Float;
+                pub posZ: Float;
+                pub getPosition(): String;
+            }
+
+            #[contracts::invariant(health >= 0.0)]
+            class abstract @Character [label: "Character"] {
+                pub name: String;
+                pub health: Float;
+                pub maxHealth: Float;
+                pub mana: Float;
+                pub heal(amount: Float): void;
+            }
+
+            class @PlayerCharacter [label: "Player Character"] {
+                pub level: Int;
+                pub experience: Int;
+                pub gainExperience(points: Int): void;
+                pub levelUp(): void;
+            }
+
+            class @EnemyMonster [label: "Enemy Monster"] {
+                pub threatLevel: Int;
+                pub aggroRadius: Float;
+                pub attackTarget(target: Character): void;
+            }
+        }
+
+        frame subsystem @itemSystem [label: "Inventory & Equipment"] {
+            enum @RarityLevel [label: "Item Rarity"] {
+                COMMON;
+                UNCOMMON;
+                RARE;
+                EPIC;
+                LEGENDARY;
+            }
+
+            class abstract @Item [label: "Game Item"] {
+                pub itemName: String;
+                pub weight: Float;
+                pub valueGold: Int;
+            }
+
+            class @Weapon [label: "Equippable Weapon"] {
+                pub baseDamage: Float;
+                pub attackSpeed: Float;
+                pub calculateDps(): Float;
+            }
+
+            class @Armor [label: "Equippable Armor"] {
+                pub defenseRating: Float;
+                pub durability: Float;
+            }
+
+            class @Inventory [label: "Inventory Storage"] {
+                pub capacitySlots: Int;
+                pub currentWeight: Float;
+                pub addItem(item: Item): bool;
+                pub removeItem(item: Item): bool;
+            }
+        }
+    }
+
+    flow {
+        // Explanatory Notes
+        note @CharacterNote [on: Character, pos: right] "Enforces non-negative health invariant and combat contracts";
+        note @InventoryNote [on: Inventory, pos: left] "Component managing item capacity and encumbrance limits";
+
+        // Inheritance & Realization
+        Character -> extends GameEntity;
+        Item -> extends GameEntity;
+        PlayerCharacter -> extends Character;
+        EnemyMonster -> extends Character;
+        Weapon -> extends Item;
+        Armor -> extends Item;
+
+        Character -> implements IDamageable;
+        PlayerCharacter -> implements IInteractable;
+        Item -> implements IInteractable;
+        Weapon -> implements IEquippable;
+        Armor -> implements IEquippable;
+
+        // Composition & Aggregation
+        Character[1] -> composes Inventory[1] as inventory;
+        Inventory[1] -> aggregates Item[0..*] as storedItems;
+
+        // Directed Associations
+        Character[1] -> associates Faction[1] as faction;
+        Weapon[1] -> associates DamageType[1] as damageType;
+        Item[1] -> associates RarityLevel[1] as rarity;
+        EnemyMonster[0..*] -> associates Character[0..1] as currentTarget;
+    }
+
+    // Kinematic Spatial Layout Intent
+    layout {
+        // Primary narrative spine: Core living character hierarchy
+        reference character_spine: column [gap: 50, align: center] {
+            Character
+            GameEntity
+            PlayerCharacter
+            EnemyMonster
+        }
+
+        // Secondary branch: Combat contracts and interaction mechanics
+        branch mechanics_branch: column [gap: 40, align: center] {
+            IDamageable
+            IInteractable
+            IEquippable
+            DamageType
+            Faction
+        }
+
+        // Secondary branch: Inventory and equippable gear hierarchy
+        branch item_branch: column [gap: 40, align: center] {
+            Inventory
+            Item
+            Weapon
+            Armor
+            RarityLevel
+        }
+
+        // Kinematic joint bridges anchoring clusters to character spine
+        joint character_to_mechanics: row [gap: 120, align: top] {
+            Character
+            IDamageable
+        }
+
+        joint character_to_inventory: row [gap: 120, align: middle] {
+            Character
+            Inventory
+        }
+
+        // Note pin-state offsets
+        note @CharacterNote [offset: [x: 60, y: 20]];
+        note @InventoryNote [offset: [x: -60, y: 10]];
+    }
+}
+
+

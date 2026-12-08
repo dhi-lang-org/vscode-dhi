@@ -1,0 +1,84 @@
+dialect uml;
+
+uml::activity_diagram "User Authentication & MFA Verification" {
+    schema {
+        // Control nodes
+        control initial @Start;
+        control decision @CheckCredentials [label: "Credentials Valid?"];
+        control decision @CheckMfaMethod   [label: "MFA Enrolled?"];
+        control decision @CheckTotp        [label: "Code Valid?"];
+        control merge @MergeFailure        [label: "Failures"];
+        control flow_final @AuthRejected;
+        control final @SessionCreated;
+
+        // Actions
+        action @EnterCredentials  [label: "Enter Username & Password"];
+        action @VerifyCredentials [label: "Verify Password Hash"];
+        action @SendPushChallenge [label: "Prompt Authenticator App"];
+        action @VerifyTotpCode    [label: "Verify Time-Based OTP"];
+        action @IssueSessionToken [label: "Issue JWT & Establish Session"];
+        action @LogFailedAttempt  [label: "Log Security Failure"];
+    }
+
+    flow {
+        // Happy path and conditional branches
+        Start -> EnterCredentials;
+        EnterCredentials -> VerifyCredentials;
+        VerifyCredentials -> CheckCredentials;
+
+        CheckCredentials {
+            if password.valid == true -> CheckMfaMethod;
+            else -> MergeFailure;
+        }
+
+        CheckMfaMethod {
+            if user.mfa_enrolled == true -> SendPushChallenge;
+            else -> IssueSessionToken;
+        }
+
+        SendPushChallenge -> VerifyTotpCode;
+        VerifyTotpCode -> CheckTotp;
+
+        CheckTotp {
+            if totp.matches == true -> IssueSessionToken;
+            else -> MergeFailure;
+        }
+
+        MergeFailure -> LogFailedAttempt;
+        LogFailedAttempt -> AuthRejected;
+
+        IssueSessionToken -> SessionCreated;
+    }
+
+    layout {
+        reference AuthSpine: column [gap: 40, align: center] {
+            control @Start
+            action @EnterCredentials
+            action @VerifyCredentials
+            control @CheckCredentials
+            control @CheckMfaMethod
+            action @SendPushChallenge
+            action @VerifyTotpCode
+            control @CheckTotp
+            action @IssueSessionToken
+            control @SessionCreated
+        }
+
+        branch FailureSpine: column [gap: 40, align: center] {
+            control @MergeFailure
+            action @LogFailedAttempt
+            control @AuthRejected
+        }
+
+        joint FailureJoint: row [gap: 240, align: middle] {
+            control @CheckTotp
+            control @MergeFailure
+        }
+    }
+
+    theme {
+        action:           [fill: "#1e1e2e", border: [color: "#89b4fa", radius: 8]];
+        control decision: [fill: "#f9e2af", border: [color: "#fab387"]];
+    }
+}
+

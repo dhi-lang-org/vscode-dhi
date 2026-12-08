@@ -1,0 +1,75 @@
+dialect uml;
+
+uml::sequence_diagram "E-Commerce Checkout Workflow" {
+
+  schema {
+    lifeline actor @Customer      [label: "Customer"];
+    lifeline client @Storefront    [label: "Web Storefront"];
+    lifeline service @OrderAPI     [label: "Order API Gateway"];
+    lifeline database @InventoryDB [label: "Inventory DB"];
+    lifeline service @PaymentSvc   [label: "Payment Gateway"];
+    lifeline service @AuditLogger  [label: "Audit Logger"];
+    lifeline service @EmailGateway [label: "Email Gateway"];
+    lifeline service @WarehouseSvc [label: "Warehouse Service"];
+  }
+
+  flow {
+    phase "Phase 1: Order Placement & Verification";
+
+    Customer -> Storefront.checkout: "submitCart(cart_id)";
+
+    Storefront.checkout {
+      note @sessionValNote [on: Storefront, pos: left] "Validates session token before calling API";
+      -> OrderAPI.createOrder: "POST /api/v1/orders" => "201 Created(order_id)";
+    }
+
+    OrderAPI.createOrder {
+      -> self.validatePayload: "orderData" => isValid;
+
+      -> InventoryDB.reserveItems: "reserve(cart_id)" => reservationToken;
+
+      alt "Stock Available" {
+        -> PaymentSvc.charge: "processPayment(amount)" => txn_id;
+
+        note @mtlsNote [on: PaymentSvc, pos: right] "Secured via mTLS & Idempotency Key";
+
+        create service @WorkerTask [label: "Order Worker"];
+        -> WorkerTask.execute: "runPostOrderTasks(order_id)";
+      } else "Out of Stock" {
+        -> async AuditLogger.logFailure: "Inventory Conflict for cart_id";
+      }
+    }
+
+    phase "Phase 2: Asynchronous Fulfillment & Cleanup";
+
+    WorkerTask.execute {
+      par "Customer Receipt" {
+        -> async EmailGateway.sendReceipt: "sendConfirmationEmail(order_id)";
+      } also "Warehouse Dispatch" {
+        -> async WarehouseSvc.printPackingSlip: "enqueueShippingLabel(order_id)";
+      }
+
+      loop "Retry status sync (3x)" {
+        -> InventoryDB.confirmSync: "confirm(order_id)" => synced;
+      }
+
+      destroy WorkerTask;
+    }
+
+    Storefront -> Customer: "renderOrderConfirmationPage()";
+  }
+
+  layout {
+    reference tracks: row [gap: 40] {
+      lifeline @Customer;
+      lifeline @Storefront;
+      lifeline @OrderAPI;
+      lifeline @InventoryDB;
+      lifeline @PaymentSvc;
+      lifeline @AuditLogger;
+      lifeline @EmailGateway;
+      lifeline @WarehouseSvc;
+    }
+  }
+}
+

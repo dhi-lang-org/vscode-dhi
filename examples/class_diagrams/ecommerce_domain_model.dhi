@@ -1,0 +1,168 @@
+dialect uml;
+use uml::contracts;
+
+uml::class_diagram "E-Commerce Domain-Driven Design Model" {
+    schema {
+        frame subsystem @sharedKernel [label: "Shared Kernel"] {
+            class abstract @BaseEntity [label: "Base Entity"] {
+                pub id: String;
+                protected createdAt: Timestamp;
+                protected updatedAt: Timestamp;
+                pub getId(): String;
+            }
+
+            class record @Address [label: "Address Value Object"] {
+                pub street: String;
+                pub city: String;
+                pub postalCode: String;
+                pub country: String;
+                pub format(): String;
+            }
+        }
+
+        frame subsystem @orderContext [label: "Order Bounded Context"] {
+            enum @OrderStatus [label: "Order Status"] {
+                DRAFT;
+                CONFIRMED;
+                PAID;
+                SHIPPED;
+                DELIVERED;
+                CANCELLED;
+            }
+
+            #[contracts::invariant(totalAmount >= 0.0)]
+            class @Order [label: "Order Aggregate Root"] {
+                pub orderNumber: String;
+                pub totalAmount: Float;
+                pub placedAt: Timestamp;
+                pub calculateTotal(): Float;
+                pub confirm(): bool;
+                pub cancel(): bool;
+            }
+
+            class @OrderItem [label: "Order Line Item"] {
+                pub sku: String;
+                pub unitPrice: Float;
+                pub quantity: Int;
+                pub getSubtotal(): Float;
+            }
+
+            interface @IOrderRepository [label: "Order Repository Contract"] {
+                pub findById(id: String): Option<Order>;
+                pub save(order: Order): bool;
+            }
+        }
+
+        frame subsystem @catalogContext [label: "Catalog Bounded Context"] {
+            class @Product [label: "Catalog Product"] {
+                pub sku: String;
+                pub title: String;
+                pub price: Float;
+                pub isAvailable(): bool;
+            }
+
+            class @Category [label: "Product Category"] {
+                pub name: String;
+                pub slug: String;
+            }
+        }
+
+        frame subsystem @paymentContext [label: "Payment Bounded Context"] {
+            enum @PaymentStatus [label: "Payment Status"] {
+                PENDING;
+                AUTHORIZED;
+                CAPTURED;
+                REFUNDED;
+                FAILED;
+            }
+
+            class @PaymentTransaction [label: "Payment Transaction"] {
+                pub transactionId: String;
+                pub amount: Float;
+                pub process(): bool;
+                pub refund(): bool;
+            }
+
+            interface @IPaymentGateway [label: "Payment Provider Contract"] {
+                pub charge(amount: Float): bool;
+                pub refund(transactionId: String): bool;
+            }
+        }
+    }
+
+    flow {
+        // Explanatory Notes
+        note @OrderAggNote [on: Order, pos: right] "Aggregate root enforcing line item invariants and total consistency";
+        note @AddressRecordNote [on: Address, pos: left] "Immutable value object shared across billing and delivery destinations";
+
+        // Inheritance & Generalization
+        Order -> extends BaseEntity;
+        OrderItem -> extends BaseEntity;
+        Product -> extends BaseEntity;
+        Category -> extends BaseEntity;
+        PaymentTransaction -> extends BaseEntity;
+
+        // Composition & Aggregation
+        Order[1] -> composes OrderItem[1..*] as items;
+        Product[0..*] -> aggregates Category[1..*] as categories;
+
+        // Directed Associations
+        Order[1] -> associates Address[1] as shippingAddress;
+        Order[1] -> associates Address[1] as billingAddress;
+        Order[1] -> associates OrderStatus[1] as status;
+        Order[1] -> associates PaymentTransaction[0..1] as payment;
+        OrderItem[0..*] -> associates Product[1] as product;
+        PaymentTransaction[1] -> associates PaymentStatus[1] as status;
+
+        // Dependencies
+        Order -> depends IOrderRepository;
+        PaymentTransaction -> depends IPaymentGateway;
+    }
+
+    // Kinematic Spatial Layout Intent
+    layout {
+        // Primary narrative spine: Core ordering domain aggregate
+        reference order_spine: column [gap: 60, align: center] {
+            BaseEntity
+            Address
+        }
+
+        // Secondary branch: Product catalog hierarchy
+        branch catalog_branch: column [gap: 50, align: center] {
+            Product
+            Category
+        }
+
+        // Secondary branch: Payment processing subsystem
+        branch payment_branch: column [gap: 50, align: center] {
+            OrderItem
+            Order
+            OrderStatus
+            IOrderRepository
+        }
+
+        // Secondary branch: Order lifecycle support and value objects
+        branch order_support_branch: column [gap: 80, align: center] {
+            PaymentStatus
+            PaymentTransaction
+            IPaymentGateway
+        }
+        
+        joint order_to_catalog: column [gap: 120, align: middle] {
+            Address
+            Product
+        }
+
+        joint order_to_payment: row [gap: 240, align: middle] {
+            BaseEntity
+            OrderItem
+            PaymentStatus
+        }
+
+        // Note pin-state offsets
+        note @OrderAggNote [offset: [x: 60, y: 20]];
+        note @AddressRecordNote [offset: [x: -60, y: -10]];
+    }
+}
+
+

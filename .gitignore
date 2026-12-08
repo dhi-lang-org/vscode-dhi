@@ -1,0 +1,18 @@
+# Strict fail-closed allowlist: ignore all files by default so private/build files cannot be staged accidentally
+*
+
+# Allow directory traversal
+!*/
+
+# Allowed top-level public repository files
+!/.gitignore
+!/README.md
+!/CHANGELOG.md
+!/LICENSE
+!/SECURITY.md
+
+# Allowed GitHub issue templates & CI workflows
+!/.github/**
+
+# Allowed public DHI diagram examples (.dhi only)
+!/examples/**/*.dhi

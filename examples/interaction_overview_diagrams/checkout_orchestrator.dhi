@@ -1,0 +1,28 @@
+dialect uml;
+
+uml::interaction_overview_diagram "E-Commerce Checkout Macro Orchestrator" {
+    schema {
+        control initial @Start;
+        interaction @authUser [label: "Authenticate Session & Token"];
+        control decision @AuthCheck;
+        interaction @execCheckout [label: "Execute Distributed Checkout"];
+        interaction @cancelOrder [label: "Cancel & Release Inventory Locks"];
+        control merge @RejoinCompletion;
+        control final @EndSuccess;
+    }
+
+    flow {
+        Start -> authUser;
+        authUser -> AuthCheck;
+
+        AuthCheck {
+            if "validSession" -> execCheckout;
+            else -> cancelOrder;
+        }
+
+        execCheckout -> RejoinCompletion;
+        cancelOrder -> RejoinCompletion;
+
+        RejoinCompletion -> EndSuccess;
+    }
+}

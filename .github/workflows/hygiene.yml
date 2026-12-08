@@ -1,0 +1,43 @@
+name: Public Hygiene Guard
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify-hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Enforce file allowlist and size limits
+        run: |
+          python3 - <<'PY'
+          import os, sys
+
+          ALLOWED_ROOT_FILES = {'.gitignore', 'README.md', 'CHANGELOG.md', 'LICENSE', 'SECURITY.md'}
+          MAX_BYTES = 25 * 1024 * 1024
+
+          failures = 0
+          for root, dirs, files in os.walk('.'):
+              if '.git' in dirs:
+                  dirs.remove('.git')
+              for name in files:
+                  path = os.path.join(root, name)
+                  rel = os.path.relpath(path, '.').replace('\\', '/')
+                  size = os.path.getsize(path)
+                  if size > MAX_BYTES:
+                      print(f"FAIL: File exceeds 25 MiB: {rel} ({size} bytes)")
+                      failures += 1
+
+                  in_github = rel.startswith('.github/') and (rel.endswith('.yml') or rel.endswith('.yaml') or rel.endswith('.md'))
+                  in_examples = rel.startswith('examples/') and rel.endswith('.dhi')
+                  if rel not in ALLOWED_ROOT_FILES and not in_github and not in_examples:
+                      print(f"FAIL: Non-allowlisted file detected: {rel}")
+                      failures += 1
+
+          if failures:
+              sys.exit(1)
+          print("OK: Public repository allowlist and size checks passed.")
+          PY

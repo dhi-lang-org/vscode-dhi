@@ -1,0 +1,117 @@
+dialect uml;
+use uml::contracts;
+
+uml::state_machine "Order Lifecycle State Machine" {
+    pub schema {
+        #[contracts::strict(false)]
+        link state_machine order::models as OrderModel;
+        #[contracts::strict(false)]
+        link sequence flows::payment as PaymentFlow;
+
+        // Public boundary contracts (role modifiers)
+        pub event accept call @SubmitPayment;
+        pub event produce signal @OrderCompleted;
+
+        // Domain & lifecycle triggers
+        event @CheckoutRequested;
+        event @CancelOrder;
+        event @PaymentSuccess;
+        event @PaymentFailed;
+        event time @ExpiryTimeout {
+            after: "30m";
+        }
+        event @CheckGateway;
+        event @Dispatched;
+        event @InvoiceSent;
+
+        // Visual subsystem grouping
+        frame subsystem @orderingSubsystem [label: "Core Order Lifecycle"] {
+            // Initial pseudostate
+            state initial @Start;
+
+            // Atomic state with entry & exit lifecycle hooks
+            state @CartBuilding {
+                self.enter "createDraft()";
+                self.exit  "validateItems()";
+            }
+
+            state @CartReview;
+
+            // Dynamic runtime branch (choice pseudostate)
+            state choice @PaymentBranch;
+
+            // Active processing with background activity, companion note, and deferred events
+            state @ProcessingPayment {
+                self.defer CancelOrder;
+                self.run "pollPaymentGateway()";
+            }
+
+            // Concurrency: Fork pseudostate for parallel fulfillment
+            state fork @FulfillmentFork [orientation: horizontal];
+
+            state @PrepareShipment {
+                self.enter "reserveStock()";
+            }
+
+            state @GenerateInvoice {
+                self.enter "renderInvoicePdf()";
+            }
+
+            // Concurrency: Join pseudostate synchronizing parallel fulfillment
+            state join @FulfillmentJoin [orientation: horizontal];
+
+            // Final completion state with exit celebration hook
+            state final @OrderComplete {
+                self.enter "sendConfirmationEmail()";
+            }
+
+            // Abnormal termination pseudostate
+            state terminate @OrderCancelled;
+        }
+    }
+
+    flow {
+        // Directional card notes anchored to key
+
+        // 1. Initial progression
+        Start -> CartBuilding;
+
+        CartBuilding on CheckoutRequested -> CartReview;
+
+        // 2. Review phase: checkout submission, explicit cancellation, or session timeout
+        CartReview on SubmitPayment if "itemsInStock" -> PaymentBranch;
+        CartReview on CancelOrder -> OrderCancelled;
+        CartReview on ExpiryTimeout -> OrderCancelled;
+
+        // 3. Choice decision branches (guarded success + recovery loop)
+        PaymentBranch if "authApproved" -> ProcessingPayment {
+            do "chargeCard()";
+        }
+
+        PaymentBranch else -> CartReview {
+            do "displayPaymentError()";
+        }
+
+        // 4. Internal self-transition (executes action without exiting/re-entering state)
+        ProcessingPayment on CheckGateway -> internal ProcessingPayment {
+            do "queryStatus()";
+        }
+
+        // 5. Payment outcome: success leads to parallel fulfillment; failure leads to cancellation
+        ProcessingPayment on PaymentSuccess -> FulfillmentFork;
+        ProcessingPayment on PaymentFailed if "maxRetriesExceeded" -> OrderCancelled;
+
+        // 6. Concurrent fork split
+        FulfillmentFork -> PrepareShipment;
+        FulfillmentFork -> GenerateInvoice;
+
+        // 7. Parallel branch completion into join barrier
+        PrepareShipment on Dispatched -> FulfillmentJoin;
+        GenerateInvoice on InvoiceSent -> FulfillmentJoin;
+
+        // 8. Final synchronization & completion
+        FulfillmentJoin -> OrderComplete;
+    }
+    }
+
+

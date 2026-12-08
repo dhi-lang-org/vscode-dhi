@@ -1,0 +1,164 @@
+dialect uml;
+use uml::contracts;
+
+uml::class_diagram "Clean Architecture Banking Ledger Domain" {
+    schema {
+        frame subsystem @domainCore [label: "Domain Entities & Invariants"] {
+            enum @Currency [label: "ISO-4217 Currency"] {
+                USD;
+                EUR;
+                GBP;
+                CHF;
+            }
+
+            class record @Money [label: "Monetary Value"] {
+                pub amount: Float;
+                pub currency: Currency;
+                pub add(other: Money): Money;
+                pub subtract(other: Money): Money;
+            }
+
+            enum @AccountStatus [label: "Account Status"] {
+                ACTIVE;
+                FROZEN;
+                DORMANT;
+                CLOSED;
+            }
+
+            enum @TransactionType [label: "Ledger Transaction Type"] {
+                DEPOSIT;
+                WITHDRAWAL;
+                TRANSFER_DEBIT;
+                TRANSFER_CREDIT;
+                FEE;
+                INTEREST;
+            }
+
+            class record @LedgerEntry [label: "Immutable Ledger Entry"] {
+                pub entryId: String;
+                pub timestamp: Timestamp;
+                pub amount: Float;
+                pub balanceAfter: Float;
+                pub referenceCode: String;
+            }
+
+            #[contracts::invariant(balance >= overdraftLimit)]
+            class abstract @Account [label: "Bank Account"] {
+                pub accountNumber: String;
+                pub balance: Float;
+                pub overdraftLimit: Float;
+                pub openedAt: Timestamp;
+                pub postEntry(amount: Float, txType: TransactionType): bool;
+                pub getAvailableBalance(): Float;
+            }
+
+            class @CheckingAccount [label: "Checking Account"] {
+                pub monthlyFee: Float;
+                pub applyOverdraftProtection(limit: Float): void;
+            }
+
+            class @SavingsAccount [label: "Savings Account"] {
+                pub interestRate: Float;
+                pub compoundInterest(): Float;
+            }
+        }
+
+        frame subsystem @portsIn [label: "Inbound Application Ports"] {
+            interface @ITransferFundsUseCase [label: "Transfer Funds Use Case"] {
+                pub executeTransfer(sourceAcc: String, targetAcc: String, amount: Float): bool;
+            }
+
+            interface @IDepositFundsUseCase [label: "Deposit Funds Use Case"] {
+                pub executeDeposit(accountNumber: String, amount: Float): bool;
+            }
+
+            interface @IWithdrawFundsUseCase [label: "Withdraw Funds Use Case"] {
+                pub executeWithdrawal(accountNumber: String, amount: Float): bool;
+            }
+        }
+
+        frame subsystem @portsOut [label: "Outbound Infrastructure SPIs"] {
+            interface @IAccountRepository [label: "Account Repository SPI"] {
+                pub findByNumber(accountNumber: String): Option<Account>;
+                pub save(account: Account): bool;
+            }
+
+            interface @ILedgerAuditLog [label: "Immutable Audit Log SPI"] {
+                pub recordEvent(accountNumber: String, entry: LedgerEntry): void;
+            }
+
+            interface @INotificationService [label: "Customer Notification SPI"] {
+                pub notifyCustomer(accountNumber: String, message: String): void;
+            }
+        }
+    }
+
+    flow {
+        // Explanatory Notes
+        note @AccountInvariantNote [on: Account, pos: right] "Strict invariant: balance cannot drop below agreed overdraft limit";
+        note @LedgerAuditNote [on: LedgerEntry, pos: left] "Immutable financial ledger records for double-entry bookkeeping";
+
+        // Inheritance
+        CheckingAccount -> extends Account;
+        SavingsAccount -> extends Account;
+
+        // Composition & Association
+        Account[1] -> composes LedgerEntry[0..*] as ledgerEntries;
+        Account[1] -> associates AccountStatus[1] as status;
+        LedgerEntry[1] -> associates TransactionType[1] as transactionType;
+
+        // Dependencies
+        LedgerEntry -> depends Money;
+        Money -> depends Currency;
+        ITransferFundsUseCase -> depends IAccountRepository;
+        ITransferFundsUseCase -> depends ILedgerAuditLog;
+        ITransferFundsUseCase -> depends INotificationService;
+        Account -> depends ILedgerAuditLog;
+    }
+
+    // Kinematic Spatial Layout Intent
+    layout {
+        // Primary narrative spine: Core banking ledger domain entities
+        reference account_spine: column [gap: 50, align: center] {
+            Account
+            CheckingAccount
+            SavingsAccount
+            LedgerEntry
+        }
+
+        // Secondary branch: Outbound infrastructure repository & audit SPIs
+        branch spi_branch: column [gap:50, align: center] {
+            ILedgerAuditLog
+            IAccountRepository
+            INotificationService
+        }
+
+        // Secondary branch: Inbound application use case contracts
+        branch use_case_branch: column [gap: 40, align: center] {
+            ITransferFundsUseCase
+            IDepositFundsUseCase
+            IWithdrawFundsUseCase
+        }
+
+        // Secondary branch: Immutable domain value objects & enumeration descriptors
+        branch value_objects_branch: column [gap: 80, align: center] {
+            AccountStatus
+            Currency
+            Money
+            TransactionType
+        }
+
+        // Kinematic joint bridges anchoring clusters to domain spine
+        // Anchor top-level members across columns to create aligned top baseline
+        joint top_baseline: row [gap: 170, align: top] {
+            AccountStatus
+            Account
+            ITransferFundsUseCase
+            ILedgerAuditLog
+        }
+
+        // Note pin-state offsets
+        note @AccountInvariantNote [offset: [x: 60, y: 20]];
+        note @LedgerAuditNote [offset: [x: -60, y: -10]];
+    }
+}

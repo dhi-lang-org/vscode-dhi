@@ -1,0 +1,55 @@
+dialect uml;
+
+uml::state_machine "Kinematic Layout Mechanism Showcase" {
+    pub schema {
+        pub event accept @DispatchWork;
+        pub event accept @AuditTelemetry;
+        pub event accept @RotateLog;
+
+        state initial @Ingress [label: "Ingress Stream"];
+        state @Dispatcher      [label: "Event Dispatcher"];
+        state @Processor       [label: "High-Speed Core"];
+        state @Logger          [label: "Telemetry Logger"];
+        state final @Archive   [label: "Cold Archive"];
+    }
+
+    flow {
+        Ingress -> Dispatcher;
+        Dispatcher on DispatchWork -> Processor;
+        Dispatcher on AuditTelemetry -> Logger;
+        Processor -> Archive;
+        Logger on RotateLog -> Archive;
+
+        note @loggerNote [on: Logger, pos: right] "Zero-loss ring buffer";
+    }
+
+    layout {
+        let BASE_GAP = 50;
+        let LOCAL_GAP = 40;
+
+        // Kinematic Reference Assembly (Spine / Anchor)
+        reference SpineAssembly: column [gap: BASE_GAP, align: center] {
+            state @Ingress
+            state @Dispatcher
+            state @Processor
+        }
+
+        // Kinematic Branch Assembly (Dynamic Side Chain)
+        branch TelemetryBranch: column [gap: LOCAL_GAP, align: center] {
+            state @Logger
+            state @Archive
+        }
+
+        // Kinematic Joint (Constrains relative placement between assemblies)
+        joint DispatcherToLogger: row [gap: 90, align: middle] {
+            state @Dispatcher
+            state @Logger
+        }
+
+        note @loggerNote [offset: [x: 20, y: -10]];
+    }
+
+    theme {
+        edge: [stroke: [color: "#64748b", width: 1.5]];
+    }
+}

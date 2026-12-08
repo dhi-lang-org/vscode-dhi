@@ -1,0 +1,50 @@
+dialect uml;
+use uml::contracts;
+
+uml::object_diagram "E-Commerce Checkout Runtime State Snapshot" {
+    schema {
+        frame package @OrderAggregate [label: "Order Aggregate Boundary"] {
+            #[contracts::assert("CONFIRMED")]
+            object @order101: Order [label: "Order #101"] {
+                orderId: "ORD-98214";
+                totalAmount: 249.50;
+                tax: 19.96;
+                currency: "EUR";
+                itemCount: 2;
+            }
+
+            object @itemA: OrderItem [label: "Item A"] {
+                sku: "SKU-AURORA-PRO";
+                quantity: 2;
+                unitPrice: 74.75;
+            }
+
+            object @itemB: OrderItem [label: "Item B"] {
+                sku: "SKU-CABLE-USB4";
+                quantity: 1;
+                unitPrice: 100.00;
+            }
+        }
+
+        object @customerVIP: CustomerProfile [label: "VIP Customer Account"] {
+            userId: "USR-40291";
+            loyaltyTier: "PLATINUM";
+            lifetimePoints: 12500;
+        }
+
+        object @paymentTxn: PaymentTransaction [label: "Captured Transaction"] {
+            txId: "TX-778811";
+            provider: "STRIPE";
+            status: "CAPTURED";
+        }
+    }
+
+    flow {
+        customerVIP <-> order101: "places";
+        order101 <-> itemA: "contains";
+        order101 <-> itemB: "contains";
+        order101 <-> paymentTxn: "settledBy";
+
+        note @OrderAuditNote [on: order101] "Verified against inventory reservations and 3DS payment token";
+    }
+}

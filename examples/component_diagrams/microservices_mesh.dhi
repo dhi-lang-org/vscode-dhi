@@ -1,0 +1,112 @@
+dialect uml;
+use uml::meta;
+use uml::ops;
+
+uml::component_diagram "Enterprise E-Commerce Microservices Mesh" {
+    schema {
+        interface @IOrderApi [label: "Order REST API v1"];
+        interface @IPaymentProcessor [label: "Payment Processing SPI"];
+        interface @IInventoryChannel [label: "Inventory RPC"];
+        interface @IEventBus [label: "Kafka Event Stream"];
+
+        #[meta::owner(team: "orders-core", slack: "#orders-dev")]
+        #[meta::tag("runtime:jvm-21")]
+        #[meta::tag("framework:spring-boot-3")]
+        #[meta::env(tier: "production")]
+        component @OrderService [label: "Order Management Service"] {
+            pub port provides @httpIn: IOrderApi [label: "HTTP:8080"];
+            port requires @payOut: IPaymentProcessor [label: "gRPC:9090"];
+            port requires @stockOut: IInventoryChannel [label: "gRPC:9091"];
+            pub port requires @kafkaBus: IEventBus [label: "Kafka:9092"];
+
+            part @orderEngine: OrderEngine;
+            part @orderRepo: OrderRepository;
+        }
+
+        component process @OrderEngine [label: "Core Order Engine"];
+        component database @OrderRepository [label: "PostgreSQL DAO"];
+
+        component @PaymentGateway [label: "Payment Gateway Service"] {
+            port provides @payApi: IPaymentProcessor;
+        }
+
+        component @InventoryService [label: "Warehouse & Inventory Service"] {
+            port provides @stockApi: IInventoryChannel;
+        }
+
+        artifact executable @OrderServiceJar {
+            file: "order-service.jar";
+            hash: "sha256:7c9e";
+        }
+        artifact container @OrderContainerImage {
+            file: "ghcr.io/org/order-service:1.4.0";
+        }
+
+        frame subsystem @CloudCluster [label: "Production Kubernetes Cluster"] {
+            component @OrderService;
+            component @OrderEngine;
+            component @OrderRepository;
+            component @PaymentGateway;
+            component @InventoryService;
+        }
+    }
+
+    flow {
+        note @ArchNote [title: "Service Mesh Architecture", on: OrderService, pos: right] "All inter-service calls use mTLS encryption via Envoy sidecars";
+
+        OrderContainerImage -> manifests OrderService;
+        OrderServiceJar -> manifests OrderService;
+
+        OrderService.payOut -> assembly PaymentGateway.payApi;
+        OrderService.stockOut -> assembly InventoryService.stockApi;
+    }
+
+    layout {
+        let TIER_GAP = [gap: 70];
+        let ROW_GAP = [gap: 60];
+
+        reference artifacts_tier: row [...ROW_GAP, align: center] {
+            OrderServiceJar;
+            OrderContainerImage;
+        }
+
+        branch subcomponents_tier: row [...ROW_GAP, align: center] {
+            OrderRepository;
+            OrderEngine;
+        }
+
+        branch core_tier: column [...TIER_GAP, align: center] {
+            OrderService;
+        }
+
+        branch downstream_tier: row [...ROW_GAP, align: center] {
+            PaymentGateway;
+            InventoryService;
+        }
+
+        branch external_contracts: column [gap: 60, align: start] {
+            IEventBus;
+            IOrderApi;
+        }
+
+        joint stack_subcomponents: column [gap: 80, align: center] {
+            OrderContainerImage;
+            OrderEngine;
+        }
+
+        joint stack_core: column [...TIER_GAP, align: center] {
+            OrderEngine;
+            OrderService;
+        }
+
+        joint stack_downstream: column [gap: 80, align: center] {
+            OrderService;
+            PaymentGateway;
+        }
+
+        joint align_external: row [gap: 160, align: middle] {
+            OrderService;
+            IOrderApi;
+        }
+    }
+}

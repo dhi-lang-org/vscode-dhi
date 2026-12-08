@@ -1,0 +1,45 @@
+dialect uml;
+use uml::meta;
+
+uml::deployment_diagram "Multi-Region Cloud Kubernetes Topology" {
+    schema {
+        node device @WorkerNodeA [label: "EKS Worker Node us-east-1a"] {
+            node runtime @ContainerRuntime [label: "containerd v1.7"] {
+                artifact container @OrderContainer {
+                    file: "ghcr.io/org/order:v3.2";
+                }
+            }
+        }
+
+        node device @WorkerNodeB [label: "EKS Worker Node us-east-1b"] {
+            node sandbox @PaymentPodSandbox [label: "Payment Gateway Pod"] {
+                artifact container @PaymentContainer {
+                    file: "ghcr.io/org/payment:v2.1";
+                }
+            }
+        }
+
+        node database_server @DatabaseCluster [label: "Aurora PostgreSQL Multi-AZ Cluster"] {
+            artifact schema @PostgresSchemaDdl {
+                file: "V1__init_orders.sql";
+            }
+        }
+
+        node device @HardwareHsm [label: "CloudHSM Key Management Appliance"];
+
+        artifact spec @HelmDeploymentValues [label: "Helm Values Manifest"] {
+            file: "values-production.yaml";
+        }
+    }
+
+    flow {
+        #[meta::protocol("PostgreSQL/mTLS 5432")]
+        WorkerNodeA <-> DatabaseCluster: "connects";
+        #[meta::protocol("PostgreSQL/mTLS 5432")]
+        WorkerNodeB <-> DatabaseCluster: "connects";
+        #[meta::protocol("gRPC/HTTP2 9090")]
+        WorkerNodeA <-> WorkerNodeB: "connects";
+        #[meta::protocol("PKCS#11 2224")]
+        WorkerNodeB <-> HardwareHsm: "connects";
+    }
+}

@@ -1,0 +1,71 @@
+dialect uml;
+
+uml::sequence_diagram "DHI Universal Note Features Showcase" {
+
+    schema {
+        lifeline client @Client     [label: "Web Client",   note: "SPA React Frontend"];
+        lifeline boundary @APIGw    [label: "API Gateway",  note: "Kong Ingress"];
+        lifeline service @AuthSvc   [label: "Auth Service"];
+        lifeline database @DB       [label: "PostgreSQL"];
+    }
+
+    flow {
+        // 1. Phase Banner Note
+        phase "Phase 1: Authentication & Token Exchange" [note: "Initial bootstrap sequence"];
+
+        // 2. Direct Call Note & Return Note
+        Client -> APIGw.login: "POST /login" [note: "Carries username & password"] => "session_cookie" [return_note: "Set-Cookie: HttpOnly"];
+
+        gap md;
+
+        // 3. Named ExecSpec Note + Ambient Active Bar Note + Timeline Stem Notes
+        APIGw.login [note: "Gateway routes and checks rate limit"] {
+            note "Ambient note: attached directly to APIGw activation bar";
+            -> AuthSvc.authenticate: "verifyUser(creds)" => authResult;
+        }
+
+        gap md;
+
+        AuthSvc.authenticate [note: "JWT & Password hashing engine"] {
+            // 4. Message Edge Call Note
+            -> DB.queryUser: "SELECT * FROM users" [note: "Indexed query on email"] => userRecord;
+
+            // 5. Timeline Stem Note (Left of DB stem at this timeline row)
+            note @dbIsolationNote [on: DB, pos: left] "Read committed isolation level";
+
+            // 6. Timeline Stem Note (Right of AuthSvc stem at this row)
+            note @bcryptNote [on: AuthSvc, pos: right] "12-round bcrypt compare";
+        }
+
+        gap md;
+
+        // 7. Control Fragment Note (alt & opt)
+        AuthSvc.authenticate {
+            alt "Valid Password" [note: "Credential check passed"] {
+                -> self.issueJWT: "sign(claims)" => token [return_note: "HS256 signed"];
+            } else "Invalid Password" {
+                note @failureNote [on: AuthSvc, pos: right] "Increment failure attempt counter";
+            }
+        }
+
+        // 8. Phase Divider Security Banner
+        phase "Security Perimeter" [note: "TLS 1.3 + mTLS end-to-end security boundary"];
+
+        phase "Phase 2: Data Fetching with Standalone Notes";
+
+        // 9. Directional notes beside stems
+        note @clientCacheNote [on: Client, pos: left] "Client loads cached profile";
+        Client -> APIGw: "GET /api/profile" => profileData;
+        note @walSyncNote [on: DB, pos: right] "Background WAL replica sync";
+    }
+
+    layout {
+        reference tracks: row [gap: 60] {
+            lifeline @Client;
+            lifeline @APIGw;
+            lifeline @AuthSvc;
+            lifeline @DB;
+        }
+    }
+}
+

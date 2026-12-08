@@ -1,0 +1,51 @@
+dialect uml;
+
+uml::sequence_diagram "OAuth 2.0 PKCE Authorization Code Flow" {
+
+  schema {
+    lifeline actor @User        [label: "User"];
+    lifeline client @SPA        [label: "Single Page App"];
+    lifeline service @AuthSvc   [label: "OAuth Server"];
+    lifeline boundary @Resource [label: "Resource API"];
+  }
+
+  flow {
+    phase "Step 1: User Login & Authorization Request";
+
+    User -> SPA.login: "clickLogin()";
+
+    SPA.login {
+      note @pkceNote [on: SPA, pos: right] "Generates code_verifier and code_challenge (S256)";
+      -> self.generatePKCE: "createChallenge()" => challenge;
+      -> AuthSvc.authorize: "GET /authorize?challenge=challenge" => "code=AUTH_CODE_8831";
+    }
+
+    phase "Step 2: Token Exchange";
+
+    User -> SPA.tokenExchange: "submitAuthCode(code)";
+
+    SPA.tokenExchange {
+      -> AuthSvc.token: "POST /token (code + verifier)" => "access_token=JWT";
+      -> self.storeToken: "saveSession(JWT)";
+    }
+
+    phase "Step 3: Access Protected Resource API";
+
+    User -> SPA.fetchData: "clickProfile()";
+
+    SPA.fetchData {
+      -> Resource.getProfile: "GET /user/profile (Bearer JWT)" => "200 OK(profile_data)";
+      -> self.renderDashboard: "displayUser(profile_data)";
+    }
+  }
+
+  layout {
+    reference tracks: row [gap: 60] {
+      lifeline @User;
+      lifeline @SPA;
+      lifeline @AuthSvc;
+      lifeline @Resource;
+    }
+  }
+}
+

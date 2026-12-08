@@ -1,0 +1,25 @@
+dialect uml;
+
+uml::communication_diagram "Distributed Order Processing Mesh" {
+    schema {
+        actor @Buyer [label: "Customer"];
+        participant @WebStore [label: "Web Storefront Gateway"];
+        participant @OrderService [label: "Order Orchestrator"];
+        participant @PaymentService [label: "Payment Processor"];
+        participant @InventoryService [label: "Inventory Service"];
+    }
+
+    flow {
+        Buyer <-> associates WebStore;
+        WebStore <-> associates OrderService;
+        OrderService <-> associates PaymentService;
+        OrderService <-> associates InventoryService;
+
+        Buyer -[seq: "1"]-> WebStore: "placeOrder(cartPayload)" => cartToken;
+        WebStore -[seq: "1.1"]-> OrderService: "submitOrder(cartToken)" => orderId;
+        OrderService -[seq: "1.1.1a"]-> PaymentService: "authorizePayment(orderId)";
+        OrderService -[seq: "1.1.1b"]-> InventoryService: "reserveInventory(cartToken)";
+        OrderService -[seq: "1.2"]-> WebStore: "orderConfirmed(orderId)";
+        WebStore -[seq: "2"]-> Buyer: "displaySuccessNotice()";
+    }
+}

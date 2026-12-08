@@ -1,0 +1,125 @@
+dialect uml;
+
+uml::state_machine "IO-Link Master System Management" {
+    schema {
+        // Domain & Protocol Events per IO-Link V1.1.5
+        event @Initialization;
+        event @DL_Mode_STARTUP;
+        event @DL_Mode_PREOPERATE;
+        event @DL_Mode_OPERATE;
+        event @DL_Mode_COMLOST;
+        event @SM_Operate;
+        event @SM_SetPortConfig_DI_DO;
+        event @SM_SetPortConfig_INACTIVE;
+        event @SM_SetPortConfig_CFGCOM;
+
+        // Subsystem grouping per IO-Link V1.1.5 Section 7
+        frame subsystem @masterSubsystem [label: "Master System Management (IO-Link V1.1.5 Section 7)"] {
+            // Initial pseudostate
+            state initial @Init;
+
+            // Primary lifecycle states
+            state @PortInactive_0 [label: "PortInactive_0"];
+            state @CheckCompatibility_1 [label: "CheckCompatibility_1"];
+            state @waitonDLPreoperate_2 [label: "waitonDLPreoperate_2"];
+            state @waitonDLOperate_7 [label: "waitonDLOperate_7"];
+            state @InspectionFault_6 [label: "InspectionFault_6"];
+            state @checkSerNum_3 [label: "checkSerNum_3"];
+            state @wait_4 [label: "wait_4"];
+            state @SMOperate_5 [label: "SMOperate_5"];
+            state @DIDO_8 [label: "DIDO_8"];
+
+            // Concurrency & collector pseudostates
+            state join @JoinPseudoState_9 [orientation: horizontal, label: "JoinPseudoState_9"];
+            state join @ResetBus [orientation: vertical, label: "ResetBus"];
+        }
+    }
+
+    flow {
+        // 1. Initial progression
+        Init on Initialization -> PortInactive_0;
+
+        // 2. Startup transition into compatibility checking
+        PortInactive_0 on DL_Mode_STARTUP -> CheckCompatibility_1 {
+            do "T1";
+        }
+
+        // 3. Compatibility resolution: successful preoperation vs inspection faults
+        CheckCompatibility_1 if "CompOK" -> waitonDLPreoperate_2 {
+            do "T2";
+        }
+        CheckCompatibility_1 if "V10CompOK" -> waitonDLOperate_7 {
+            do "T4";
+        }
+        CheckCompatibility_1 if "CompFault" -> InspectionFault_6 {
+            do "T7";
+        }
+        CheckCompatibility_1 if "RevisionFault" -> InspectionFault_6 {
+            do "T6";
+        }
+        CheckCompatibility_1 if "CycTimeFault" -> InspectionFault_6 {
+            do "T17";
+        }
+        CheckCompatibility_1 if "V10CycTimeFault" -> InspectionFault_6 {
+            do "T18";
+        }
+        CheckCompatibility_1 if "V10CompFault" -> InspectionFault_6 {
+            do "T5";
+        }
+
+        // 4. Preoperate & Operate progression
+        waitonDLPreoperate_2 on DL_Mode_PREOPERATE -> waitonDLOperate_7 {
+            do "T8";
+        }
+        waitonDLOperate_7 on DL_Mode_OPERATE -> checkSerNum_3 {
+            do "T9";
+        }
+
+        // 5. Serial number validation
+        checkSerNum_3 if "SerNumOK" -> wait_4 {
+            do "T10";
+        }
+        checkSerNum_3 if "SerNumFault" -> InspectionFault_6 {
+            do "T11";
+        }
+
+        // 6. Active operation
+        wait_4 on SM_Operate -> SMOperate_5 {
+            do "T12";
+        }
+        SMOperate_5 on DL_Mode_OPERATE -> internal SMOperate_5 {
+            do "T13";
+        }
+
+        // 7. Fault handling & DIDO fallback
+        InspectionFault_6 on SM_SetPortConfig_DI_DO -> DIDO_8 {
+            do "T16";
+        }
+        InspectionFault_6 -> JoinPseudoState_9;
+        DIDO_8 -> JoinPseudoState_9;
+        wait_4 -> JoinPseudoState_9;
+        SMOperate_5 -> JoinPseudoState_9;
+
+        // 8. Reconfiguration loopback to Inactive
+        JoinPseudoState_9 on SM_SetPortConfig_INACTIVE -> PortInactive_0 {
+            do "T14";
+        }
+        JoinPseudoState_9 on SM_SetPortConfig_CFGCOM -> PortInactive_0 {
+            do "T15";
+        }
+
+        // 9. Communication lost abort flows to ResetBus
+        CheckCompatibility_1 on DL_Mode_COMLOST -> ResetBus;
+        waitonDLPreoperate_2 on DL_Mode_COMLOST -> ResetBus;
+        waitonDLOperate_7 on DL_Mode_COMLOST -> ResetBus;
+        checkSerNum_3 on DL_Mode_COMLOST -> ResetBus;
+        wait_4 on DL_Mode_COMLOST -> ResetBus;
+        SMOperate_5 on DL_Mode_COMLOST -> ResetBus;
+
+        // 10. ResetBus return to Inactive
+        ResetBus on DL_Mode_COMLOST -> PortInactive_0 {
+            do "T3";
+        }
+    }
+
+}

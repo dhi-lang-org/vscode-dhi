@@ -1,0 +1,167 @@
+dialect uml;
+
+uml::class_diagram "Cloud Infrastructure Resource Model" {
+    schema {
+        frame subsystem @governance [label: "Governance & Observation Contracts"] {
+            interface @ITaggable [label: "Taggable Contract"] {
+                pub setTag(key: String, value: String): void;
+                pub getTag(key: String): Option<String>;
+            }
+
+            interface @IMonitored [label: "Metric Telemetry Contract"] {
+                pub getCpuUtilization(): Float;
+                pub emitHealthPing(): bool;
+            }
+
+            enum @ResourceLifecycle [label: "Resource Lifecycle State"] {
+                PROVISIONING;
+                ACTIVE;
+                UPDATING;
+                DEGRADED;
+                TERMINATING;
+                TERMINATED;
+            }
+
+            enum @Region [label: "Cloud Region"] {
+                US_EAST_1;
+                US_WEST_2;
+                EU_CENTRAL_1;
+                AP_SOUTHEAST_1;
+            }
+        }
+
+        frame subsystem @compute [label: "Compute Layer"] {
+            class abstract @CloudResource [label: "Cloud Resource Base"] {
+                pub resourceId: String;
+                pub resourceArn: String;
+                pub getArn(): String;
+            }
+
+            class @ComputeInstance [label: "Virtual Compute Instance"] {
+                pub instanceType: String;
+                pub vCpuCount: Int;
+                pub memoryGib: Float;
+                pub start(): bool;
+                pub stop(): bool;
+                pub reboot(): void;
+            }
+
+            class @ServerlessFunction [label: "Serverless Execution Function"] {
+                pub runtime: String;
+                pub memoryAllocationMb: Int;
+                pub timeoutSeconds: Int;
+                pub invoke(payload: String): String;
+            }
+        }
+
+        frame subsystem @network [label: "Software-Defined Networking"] {
+            class @VirtualNetwork [label: "Virtual Private Cloud"] {
+                pub cidrBlock: String;
+                pub isDnsEnabled: bool;
+            }
+
+            class @Subnet [label: "Network Subnet"] {
+                pub cidrBlock: String;
+                pub isPublic: bool;
+                pub availableIpCount(): Int;
+            }
+
+            class @SecurityGroup [label: "Firewall Security Group"] {
+                pub groupName: String;
+                pub description: String;
+                pub addInboundRule(protocol: String, port: Int): void;
+            }
+
+            class @LoadBalancer [label: "Application Load Balancer"] {
+                pub dnsEndpoint: String;
+                pub scheme: String;
+                pub routeTraffic(): void;
+            }
+        }
+
+        frame subsystem @storage [label: "Managed Storage"] {
+            class @StorageBucket [label: "Object Storage Bucket"] {
+                pub bucketName: String;
+                pub isEncrypted: bool;
+                pub putObject(key: String, data: String): bool;
+                pub getObject(key: String): String;
+            }
+        }
+    }
+
+    flow {
+        // Explanatory Notes
+        note @ComputeNote [on: ComputeInstance, pos: right] "Elastic compute node deployed into private VPC subnets";
+        note @VpcNote [on: VirtualNetwork, pos: left] "Top-level network isolation perimeter bounding subnets and gateways";
+
+        // Inheritance & Realization
+        ComputeInstance -> extends CloudResource;
+        ServerlessFunction -> extends CloudResource;
+        VirtualNetwork -> extends CloudResource;
+        Subnet -> extends CloudResource;
+        SecurityGroup -> extends CloudResource;
+        LoadBalancer -> extends CloudResource;
+        StorageBucket -> extends CloudResource;
+
+        CloudResource -> implements ITaggable;
+        ComputeInstance -> implements IMonitored;
+        LoadBalancer -> implements IMonitored;
+
+        // Composition & Aggregation
+        VirtualNetwork[1] -> composes Subnet[1..*] as subnets;
+        Subnet[1] -> aggregates ComputeInstance[0..*] as instances;
+        ComputeInstance[0..*] -> aggregates SecurityGroup[1..*] as securityGroups;
+
+        // Directed Associations
+        LoadBalancer[1] -> associates Subnet[1..*] as attachedSubnets;
+        CloudResource[1] -> associates ResourceLifecycle[1] as lifecycleState;
+        CloudResource[1] -> associates Region[1] as region;
+
+        // Dependencies
+        ServerlessFunction -> depends StorageBucket;
+    }
+
+    // Kinematic Spatial Layout Intent
+    layout {
+        // Primary narrative spine: Managed cloud compute & storage resources
+        reference resource_spine: column [gap: 50, align: center] {
+            CloudResource
+            ComputeInstance
+            ServerlessFunction
+            StorageBucket
+        }
+
+        // Secondary branch: Software-defined network topology and security boundaries
+        branch network_branch: column [gap: 120, align: center] {
+            VirtualNetwork
+            Subnet
+            SecurityGroup
+            LoadBalancer
+        }
+
+        // Secondary branch: Governance contracts and observation metrics
+        branch governance_branch: column [gap: 120, align: center] {
+            ITaggable
+            IMonitored
+            ResourceLifecycle
+            Region
+        }
+
+        // Kinematic joint bridges anchoring clusters to resource spine
+        joint compute_to_subnet: row [gap: 120, align: middle] {
+            ComputeInstance
+            Subnet
+        }
+
+        joint resource_to_governance: row [gap: 120, align: top] {
+            CloudResource
+            ITaggable
+        }
+
+        // Note pin-state offsets
+        note @ComputeNote [offset: [x: 60, y: 20]];
+        note @VpcNote [offset: [x: -60, y: -10]];
+    }
+}
+
+

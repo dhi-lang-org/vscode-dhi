@@ -1,0 +1,31 @@
+dialect uml;
+
+uml::composite_structure_diagram "High-Frequency Financial Trading Node" {
+    schema {
+        classifier @TradingGateway [label: "Ultra-Low-Latency Order Gateway"] {
+            port @feedIn: MarketDataFeed offers IMarketFeed [dock: left, label: "ITCH/OUCH Feed"];
+            port @adminIn: AdminConsole offers IAdminControl [dock: top, label: "Admin :9090"];
+            port @auditOut: AuditStream offers IAuditEvents [dock: right, label: "Audit RingBuffer"];
+
+            part @rateLimiter: IngressRateLimiter;
+            part @orderBookMatcher: MatchingEngine;
+            part @riskGuard: PreTradeRiskFilter;
+            part @journaler: NvmeJournaler;
+        }
+
+        collaboration @OrderExecutionCollaboration {
+            role @marketFeed: MarketDataFeed;
+            role @riskChecker: PreTradeRiskFilter;
+            role @matchingCore: MatchingEngine;
+        }
+    }
+
+    flow {
+        feedIn <-> delegate rateLimiter.rawFeedIn;
+        adminIn <-> delegate riskGuard.adminIn;
+        rateLimiter.filteredOut <-> assembly riskGuard.ingressPort;
+        riskGuard.approvedOut <-> assembly orderBookMatcher.orderIn;
+        orderBookMatcher.auditPort <-> delegate auditOut;
+        riskGuard.journalPort <-> assembly journaler.writePort;
+    }
+}

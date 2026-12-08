@@ -1,0 +1,45 @@
+dialect uml;
+
+uml::use_case_diagram "Digital Retail Banking Portal" {
+    schema {
+        actor @Customer [label: "Retail Customer"];
+        actor @ComplianceOfficer [label: "Anti-Fraud Officer"];
+        actor system @PaymentGateway [label: "Central Clearing Switch (FedNow)"];
+        actor timer @EndOfDayAudit [label: "Midnight Reconciliation Cron"];
+
+        frame subsystem @BankingPlatform [label: "Digital Banking Application"] {
+            use_case @AuthenticateSession [label: "Authenticate Session (MFA)"];
+
+            use_case @TransferFunds [label: "Transfer Funds"] {
+                extension_point FraudCheck [label: "AML / Risk Scoring Threshold"];
+                extension_point CurrencyConversion [label: "Forex FX Exchange"];
+            }
+
+            use_case @ConvertCurrency [label: "Foreign Currency Conversion (FX)"];
+            use_case @ReviewSuspiciousTransfer [label: "Review Suspicious Transaction"];
+            use_case @ViewAccountSummary [label: "View Account Balances & History"];
+            use_case @RunReconciliationReport [label: "Execute EOD Ledger Reconciliation"];
+        }
+    }
+
+    flow {
+        Customer <-> ViewAccountSummary;
+        Customer <-> TransferFunds;
+
+        TransferFunds -> includes AuthenticateSession;
+
+        ReviewSuspiciousTransfer -> extends TransferFunds {
+            on FraudCheck;
+            if "RiskScore > 80";
+        }
+
+        ConvertCurrency -> extends TransferFunds {
+            on CurrencyConversion;
+            if "TargetCurrency != BaseCurrency";
+        }
+
+        TransferFunds <-> PaymentGateway;
+        ComplianceOfficer <-> ReviewSuspiciousTransfer;
+        EndOfDayAudit <-> RunReconciliationReport;
+    }
+}

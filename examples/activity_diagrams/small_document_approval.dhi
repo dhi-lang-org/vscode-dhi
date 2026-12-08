@@ -1,0 +1,77 @@
+dialect uml;
+use uml::meta;
+use uml::contracts;
+
+uml::activity_diagram "Document Review & Editorial Approval Workflow" {
+    schema {
+        control initial @StartReview;
+        control decision @CheckQuality     [label: "Meets Standards?"];
+        control merge @MergeSubmissions    [label: "Intake"];
+        control final @ReviewFinished;
+
+        // Standalone object buffer passed across swimlane boundaries
+        #[contracts::assert("PendingReview")]
+        object @DocumentDraft : content::Article;
+
+        // Partition 1: Content Author
+        #[meta::owner(team: "technical-writing")]
+        frame partition @author [label: "Content Author"] {
+            action @DraftArticle  [label: "Compose Initial Draft"];
+            action @ReviseArticle [label: "Address Editorial Feedback"];
+        }
+
+        // Partition 2: Editorial Board
+        #[meta::owner(team: "editorial-staff")]
+        frame partition @editor [label: "Editorial Board"] {
+            action @ReviewArticle  [label: "Peer Review & Fact Check"];
+            action @PublishArticle [label: "Publish to Digital Channels"];
+        }
+    }
+
+    flow {
+        // Pipeline flows
+        StartReview -> DraftArticle;
+        DraftArticle -> MergeSubmissions;
+
+        MergeSubmissions -> DocumentDraft;
+        DocumentDraft -> ReviewArticle;
+        ReviewArticle -> CheckQuality;
+
+        CheckQuality {
+            if score >= 80 -> PublishArticle;
+            else -> ReviseArticle;
+        }
+
+        ReviseArticle -> MergeSubmissions;
+        PublishArticle -> ReviewFinished;
+    }
+
+    layout {
+        reference AuthorSpine: column [gap: 40, align: center] {
+            control @StartReview
+            action @DraftArticle
+            control @MergeSubmissions
+            action @ReviseArticle
+        }
+
+        branch EditorSpine: column [gap: 40, align: center] {
+            object @DocumentDraft
+            action @ReviewArticle
+            control @CheckQuality
+            action @PublishArticle
+            control @ReviewFinished
+        }
+
+        joint DraftExchange: row [align: middle, row_gap: 80] {
+            control @MergeSubmissions
+            object @DocumentDraft
+        }
+    }
+
+    theme {
+        frame partition:  [header: [fill: "#1e1e2e", color: "#cdd6f4"], border: [color: "#313244"]];
+        action:           [fill: "#181825", border: [color: "#89b4fa", radius: 8]];
+        control decision: [fill: "#f9e2af", border: [color: "#fab387"]];
+        object:           [fill: "#11111b", border: [color: "#a6e3a1", dash: dashed]];
+    }
+}

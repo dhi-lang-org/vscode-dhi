@@ -1,0 +1,275 @@
+dialect uml;
+use uml::meta;
+use uml::ops;
+use uml::contracts;
+
+uml::activity_diagram "Enterprise Order Fulfillment Pipeline" {
+    // ═══════════════════════════════════════════════════════════════════
+    // 1. PURE SCHEMA
+    // Control nodes, typed object buffers, and partitioned swimlanes
+    // ═══════════════════════════════════════════════════════════════════
+    schema {
+        #[contracts::strict(false)]
+        link class billing::models as billing;
+        #[contracts::strict(false)]
+        link sequence checkout_flow as checkout_seq;
+
+        // Lifecycle & Routing Controls
+        control initial @Start;
+        control decision @CheckStock    [label: "Stock Available?"];
+        control merge @MergeCart        [label: "merge all"];
+        control decision @CheckPayment  [label: "Card Valid?"];
+        control fork @SplitOps;
+        control join @SyncOps {
+            spec: and;
+        }
+        control final @EndSuccess;
+        control flow_final @CancelledFlow;
+
+        // Standalone Object Data Nodes with Security Governance
+        #[meta::security(tier: "confidential", pii: true)]
+        #[contracts::assert("Submitted")]
+        object @OrderPayload : billing::Order;
+
+        #[meta::security(tier: "internal")]
+        #[contracts::assert("Paid")]
+        object @InvoiceDoc : billing::Invoice;
+
+        // Swimlane Partitions (Frames) with Team Ownership & Security Tiers
+        #[meta::owner(team: "checkout-web")]
+        frame partition @customer [label: "Customer Domain"] {
+            #[meta::ref(checkout_seq)]
+            action @PlaceOrder [label: "Submit Cart Order"] {
+                pin out @order: billing::Order;
+            }
+            action @ReviewCart [label: "Review & Edit Cart"];
+        }
+
+        #[meta::owner(team: "warehouse-eng", oncall: "slack:#ops-warehouse")]
+        #[meta::security(tier: "internal")]
+        frame partition @warehouse [label: "Warehouse Service"] {
+            #[meta::security(tier: "internal")]
+            object datastore @InventoryLedger : warehouse::InventoryDB;
+
+            #[ops::retry(max: 3, backoff: "exponential")]
+            #[ops::timeout("250ms")]
+            action @VerifyStock [label: "Inspect Physical Stock"] {
+                pin in @order: billing::Order;
+                pin out @reservation: warehouse::Reservation;
+            }
+
+            #[ops::circuit_breaker(threshold: 5, reset: "30s")]
+            #[contracts::post(order.status == OrderStatus::Reserved)]
+            action @HoldStock [label: "Reserve Warehouse Bin"] {
+                pin in @reservation: warehouse::Reservation;
+            }
+
+            action @PackBox [label: "Pack Box & Affix Label"] {
+                pin in @reservation: warehouse::Reservation;
+            }
+
+            action @AffixLabel [label: "Affix Courier Tracking Label"];
+        }
+
+        #[meta::owner(team: "payments-core")]
+        #[meta::security(tier: "pci-dss")]
+        frame partition @billing [label: "Payment Gateway"] {
+            #[ops::retry(max: 2, backoff: "linear")]
+            #[ops::timeout("1500ms")]
+            #[ops::circuit_breaker(threshold: 3, reset: "60s")]
+            action @AuthorizeTx [label: "Authorize Credit Card"];
+
+            #[ops::idempotent(key: "invoice.id")]
+            action @IssueBill   [label: "Generate Tax Invoice"];
+
+            action @ReleaseHold [label: "Release Stock Reservation"];
+        }
+
+        #[meta::owner(team: "logistics-ops")]
+        frame partition @logistics [label: "Courier Logistics"] {
+            action @DispatchCourier [label: "Handover to Carrier"];
+
+            action time_event @AwaitPickup [label: "Carrier SLA Window"] {
+                duration: "45m";
+            }
+
+            action send_signal @NotifyCarrier [label: "Broadcast Courier Signal"] {
+                signal: NotifyCarrier;
+            }
+
+            action accept_event @AwaitPod [label: "Await Delivery Confirmation"] {
+                signal: DeliveryConfirmed;
+            }
+        }
+    }
+
+    flow {
+        // ═══════════════════════════════════════════════════════════════════
+        // 2. DIAGRAM BODY
+        // Flows, Object passing, Scoped Decisions, Concurrency & Interrupts
+        // ═══════════════════════════════════════════════════════════════════
+
+        // Phase 1: Ingress & Validation (Action Pin -> Buffer -> Action Pin)
+        Start -> PlaceOrder;
+        PlaceOrder.order -> OrderPayload;
+        OrderPayload -> VerifyStock.order;
+
+        VerifyStock -> CheckStock;
+
+        // Decision 1: Stock Verification (Scoped Entity Fan-Out)
+        CheckStock {
+            if inventory >= order.quantity -> HoldStock {
+                do lockBinLocation;
+            }
+            else -> ReviewCart;
+        }
+
+        // Phase 2: Billing & Authorization (Pin-to-Pin data passing & Datastore persistence)
+        VerifyStock.reservation -> HoldStock.reservation;
+        HoldStock -> InventoryLedger;
+        HoldStock -> AuthorizeTx;
+        AuthorizeTx -> CheckPayment;
+
+        // Decision 2: Payment Authorization
+        CheckPayment {
+            if auth.status == APPROVED -> SplitOps {
+                do recordPaymentAudit;
+            }
+            else -> ReleaseHold;
+        }
+
+        // Alternative flow convergence via Merge Node into cancellation
+        ReviewCart -> MergeCart;
+        ReleaseHold -> MergeCart;
+        MergeCart -> CancelledFlow;
+
+        // Phase 3: Concurrent Operations (Fork & Join)
+        SplitOps {
+            -> IssueBill;
+            -> PackBox;
+        }
+
+        InventoryLedger -> PackBox;
+        IssueBill -> InvoiceDoc;
+        InvoiceDoc -> SyncOps;
+
+        // Phase 4: Interruptible Fulfillment Region
+        region interruptible @FulfillmentOps {
+            PackBox -> AffixLabel;
+        }
+
+        // Companion Pin Note on Region (anchored to left inside warehouse swimlane)
+        note @FulfillmentSLA [on: FulfillmentOps, pos: left] "Strict 15m packaging SLA";
+
+        // Interrupt flow on cancellation signal (renders lightning zig-zag ⚡)
+        FulfillmentOps -> interrupt CancelledFlow;
+
+        AffixLabel -> SyncOps;
+
+        // Phase 5: Logistics Handoff & Specialized Event Actions
+        SyncOps -> DispatchCourier;
+        DispatchCourier -> AwaitPickup;
+        AwaitPickup -> NotifyCarrier;
+        NotifyCarrier -> AwaitPod;
+        AwaitPod -> EndSuccess;
+    }
+
+    layout {
+        let STAGE_GAP = 0;
+
+        // Kinematic Reference Assembly: Customer Domain Pipeline
+        reference CustomerDomain: column [gap: STAGE_GAP, align: center, spring: local] {
+            control @Start
+            action @PlaceOrder
+            object @OrderPayload
+            action @ReviewCart
+            control @MergeCart
+            control @CancelledFlow
+        }
+
+        // Kinematic Branch Assembly: Warehouse Processing & Fulfillment Pipeline
+        branch WarehousePipeline: column [gap: STAGE_GAP, align: center, spring: local] {
+            action @VerifyStock
+            control @CheckStock
+            action @HoldStock
+            object @InventoryLedger
+            action @PackBox
+            action @AffixLabel
+        }
+
+        // Kinematic Branch Assembly: Payment Gateway & Billing Verification
+        branch PaymentGateway: column [gap: STAGE_GAP, align: center] {
+            action @AuthorizeTx
+            control @CheckPayment
+            control @SplitOps
+            action @IssueBill
+            object @InvoiceDoc
+        }
+
+        // Kinematic Branch Assembly: Courier Dispatch & Delivery Tracking
+        branch CourierLogistics: column [gap: 50, align: center] {
+            control @SyncOps
+            action @DispatchCourier
+            action @AwaitPickup
+            action @NotifyCarrier
+            action @AwaitPod
+            control @EndSuccess
+        }
+
+        // Macro Container Strip: Orchestrates swimlane ordering, baseline alignment, and lane gutters
+        // joint SwimlaneStrip: row [gap: 20, align: start] {
+        //     frame customer
+        //     frame warehouse
+        //     frame billing
+        //     frame logistics
+        // }
+
+        // Kinematic Joints: Cross-Swimlane Waterline Alignment Bridges
+        joint IngressBridge: row [row_gap: 124, align: start] {
+            object @OrderPayload
+            action @VerifyStock
+        }
+
+        joint RejectionBridge: row [align: middle] {
+            action @ReviewCart
+            action @HoldStock
+        }
+
+        joint BillingBridge: row [align: middle] {
+            object @InventoryLedger
+            action @AuthorizeTx
+        }
+
+        joint ExceptionBridge: row [ align: middle] {
+            action @ReleaseHold
+            control @SplitOps
+        }
+
+        joint FulfillmentBridge: row [ align: middle] {
+            action @MergeCart
+            action @PackBox
+            action @IssueBill
+        }
+
+        joint LogisticsBridge: row [row_gap: 150, align: start] {
+            object @InvoiceDoc
+            control @SyncOps
+        }
+
+        joint EndingS: row [align: start] {
+            control @CancelledFlow
+            action @AwaitPickup
+        }
+
+        // Companion Pin Note Displacement
+        note @FulfillmentSLA [offset: [x: -9, y: 365]];
+    }
+
+    theme {
+        frame partition:  [header: [fill: "#ff0008ff", color: "#cdd6f4"], border: [color: "#313244"]];
+        action:           [fill: "#181825", border: [color: "#89b4fa", radius: 8]];
+        pin:              [fill: "#313244", border: [color: "#89b4fa"], size: 8];
+        control decision: [fill: "#f9e2af", border: [color: "#fab387"]];
+        object:           [fill: "#11111b", border: [color: "#a6e3a1", dash: dashed]];
+    }
+}
