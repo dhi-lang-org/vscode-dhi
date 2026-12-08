@@ -61,6 +61,12 @@ Open any `.dhi` file and run **DHI: Show Diagram Preview** (`dhi.showPreview`) f
 
 - **Read-Only Canvas**: The diagram preview is read-only in `v0.1.0`; interactive canvas editing will be available in a future release. Edit `.dhi` source files directly for live updates.
 - **VS Code Theme Only**: Custom `theme { ... }` styling blocks are deferred from canvas rendering in this alpha preview; diagrams adapt automatically to your VS Code theme.
+- **Layout & Edge Routing (Alpha)**: The layout engine and orthogonal edge router handle basic diagram connectivity, but complex or dense topologies still have rough routes/spacing and need significant improvements in upcoming releases.
+- **No Export Yet**: Exporting diagrams to SVG, PNG, or HTML from the preview panel is not included in `v0.1.0`.
+- **Partial Multi-File (`use ...`) Support**: Cross-file imports are experimental (up to 100 workspace `.dhi` files, limited to compilation, diagnostics, completions, and go-to-definition; hover, formatting, symbols, and code actions run single-file).
+- **Saved Local Files Only**: Language features (diagnostics, completions, hover, go-to-definition) activate only for saved local `.dhi` files (`file://`), not unsaved untitled buffers.
+- **Single Preview Panel**: One shared diagram preview panel updates automatically as you switch between `.dhi` editors rather than pinning separate side-by-side panels per file.
+- **UML + Generic Dialects Only**: Includes the 14 UML dialects and generic `diagram` blocks; SysML and other upcoming domains are not included yet.
 - **Proprietary Early Access**: See the bundled `LICENSE` file for terms of use.
 
 ---
@@ -69,5 +75,6 @@ Open any `.dhi` file and run **DHI: Show Diagram Preview** (`dhi.showPreview`) f
 
 - **Website & Language Guide**: [dhi-lang.org](https://dhi-lang.org)
 - **Live Browser Sandbox**: [dhi-lang.org/sandbox](https://dhi-lang.org/sandbox)
+- **Example Diagrams**: [github.com/dhi-lang-org/vscode-dhi/tree/main/examples](https://github.com/dhi-lang-org/vscode-dhi/tree/main/examples)
 - **Bug Reports & Issue Tracking**: [github.com/dhi-lang-org/vscode-dhi/issues](https://github.com/dhi-lang-org/vscode-dhi/issues)
 - **Questions & Discussions**: [github.com/dhi-lang-org/vscode-dhi/discussions](https://github.com/dhi-lang-org/vscode-dhi/discussions)
