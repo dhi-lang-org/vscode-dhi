@@ -33,7 +33,8 @@ jobs:
 
                   in_github = rel.startswith('.github/') and (rel.endswith('.yml') or rel.endswith('.yaml') or rel.endswith('.md'))
                   in_examples = rel.startswith('examples/') and rel.endswith('.dhi')
-                  if rel not in ALLOWED_ROOT_FILES and not in_github and not in_examples:
+                  in_assets = rel.startswith('assets/') and rel.endswith('.png')
+                  if rel not in ALLOWED_ROOT_FILES and not in_github and not in_examples and not in_assets:
                       print(f"FAIL: Non-allowlisted file detected: {rel}")
                       failures += 1
 

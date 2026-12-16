@@ -1,0 +1,59 @@
+dialect general;
+
+general::mindmap "Event Mesh Capabilities" {
+    schema {
+        topic central @EventMesh "Distributed Event Mesh";
+
+        group @Ingestion "Ingestion & Durability" {
+            topic @Outbox "Transactional Outbox";
+            topic @CDC "WAL / CDC Relay";
+            topic @SchemaReg "Schema Registry";
+        }
+
+        group @Delivery "Delivery Guarantees" {
+            topic @Dedup "Consumer Dedup";
+            topic @DLQ "Dead Letter Replay";
+            topic @Backpressure "Adaptive Rate Limit";
+        }
+
+        floating @SLO "SLO: 99.99% < 250ms";
+    }
+
+    flow {
+        EventMesh -> Outbox;
+        EventMesh -> CDC;
+        EventMesh -> SchemaReg;
+        EventMesh -> Dedup;
+        EventMesh -> DLQ;
+        EventMesh -> Backpressure;
+    }
+
+    layout {
+        let HORIZ_GAP = 90;
+        let STACK_GAP = 28;
+
+        reference spine: row [gap: HORIZ_GAP] {
+            group @Ingestion;
+            topic @EventMesh;
+            group @Delivery;
+        }
+
+        branch ingestion_col: column [gap: STACK_GAP, align: right] {
+            topic @Outbox;
+            topic @CDC;
+            topic @SchemaReg;
+        }
+
+        branch delivery_col: column [gap: STACK_GAP, align: left] {
+            topic @Dedup;
+            topic @DLQ;
+            topic @Backpressure;
+        }
+
+        joint center: row [gap: 80] {
+            topic @CDC;
+            topic @EventMesh;
+            topic @DLQ;
+        }
+    }
+}

@@ -1,0 +1,42 @@
+dialect uml;
+
+uml::state_machine "Outbox Message Lifecycle" {
+    schema {
+        state initial @Start;
+        state @Pending [label: "Pending Relay"];
+        state @InFlight [label: "In Flight"];
+        state @Published [label: "Published"];
+        state @DeadLetter [label: "Dead Letter Queue"];
+        state final @End;
+    }
+
+    flow {
+        Start -> Pending;
+        Pending -> InFlight;
+        InFlight -> Published;
+        InFlight -> Pending;
+        InFlight -> DeadLetter;
+        Published -> End;
+    }
+
+    layout {
+        let STAGE_GAP = 48;
+
+        reference happy_path: column [gap: STAGE_GAP, align: center] {
+            state @Start;
+            state @Pending;
+            state @InFlight;
+            state @Published;
+            state @End;
+        }
+
+        branch dlq_branch: column [gap: STAGE_GAP, align: center] {
+            state @DeadLetter;
+        }
+
+        joint inflight_to_dlq: row [gap: 80, align: middle] {
+            state @InFlight;
+            state @DeadLetter;
+        }
+    }
+}

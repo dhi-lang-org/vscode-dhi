@@ -1,17 +1,23 @@
-# DHI Language Support (Alpha / Early Preview)
+# DHI Language Support (`v0.2.0`)
 
 > **Public Support & Issue Tracker:** This repository hosts public documentation, changelogs, release notes, issue tracking, and community discussions for the proprietary **DHI Language Support** VS Code extension.
 
-> **Early Preview (`v0.1.0`)**: This release is an alpha preview of the DHI Diagram DSL (`.dhi`) and live diagram preview for VS Code and VS Code-compatible editors. Syntax, diagnostics, and layout behavior are actively evolving.
+> **Living Diagrams & Technical Documentation as Code (`.dhi`)** — powered by an in-extension **WebAssembly** compiler and layout engine. Zero external CLI, runtime, or server installation required.
 
-DHI is a strongly-typed, multi-dialect diagram domain-specific language powered by an in-extension **WebAssembly** compiler and layout engine—no external runtime, CLI, or server installation required.
+![DHI Living Technical Documentation, Metrics & Embedded Mind-Map Preview](assets/sreenshots/documentation_ui.png)
+
+![DHI Embedded Sequence & State Machine Diagrams in Living Documentation](assets/sreenshots/documentation_ui2.png)
+
+![DHI UML Timing Diagram Preview](assets/sreenshots/timing_diagram_ui.png)
 
 ---
 
 ## Features
 
-- **Zero-Setup Bundled Compiler (WASM)**: Compiles `.dhi` files directly inside the extension host with real-time diagnostics, hover info, completions, document symbols, semantic tokens, and go-to-definition.
-- **Live Read-Only Diagram Preview**: Open the side-by-side diagram canvas preview (`Ctrl+K V` / `Cmd+K V` or the editor title preview button) with pan, zoom, minimap, fit-to-view, and click-to-reveal source lines.
+- **Type-Checked Living Documentation (`dialect doc;`)**: Write PRDs, Architecture Design Docs (`doc::design`), ADRs, Requirements, Metrics, Risks, Checklists, and Code Tabs with **live embedded diagrams**, **cross-file interpolation** (`${@ADR01.rationale}`), and **0 broken links** verified by the compiler.
+- **Interactive Reader Experience**: Segmented sidebar (`Outline` | `Marks` | `Notes`), **Topic Mind-Map** modal, **Tracemark** step-by-step walkthroughs, and **W3C-anchored reader highlights & notes** (plus team-shared `.dhi` `markup` with LSP Quick-Fixes).
+- **14 UML Dialects + Mind-Maps + Generic Diagrams**: Compile Sequence, Activity, State Machine, Timing, Class, Component, Deployment, Mind-Map (`general::mindmap`), and generic diagrams side-by-side.
+- **Zero-Setup Bundled Compiler (WASM)**: Compiles `.dhi` files directly inside the extension host with real-time diagnostics, hover info, completions, document symbols, semantic tokens, code actions, and go-to-definition.
 - **VS Code Adaptive Theming**: Automatically follows your active VS Code Light, Dark, or High-Contrast color theme.
 - **Markdown Fenced Code Block Highlighting**: Syntax highlighting for ```` ```dhi ```` blocks in Markdown files.
 
@@ -19,13 +25,14 @@ DHI is a strongly-typed, multi-dialect diagram domain-specific language powered 
 
 ## Supported Diagram Dialects
 
-DHI `v0.1.0` supports **14 UML dialects** plus **Generic Diagrams**:
+DHI `v0.2.0` supports **Living Documentation (`dialect doc;`)**, **Mind-Maps (`general::mindmap`)**, **14 UML dialects**, and **Generic Diagrams**:
 
-| Category | Dialects (`uml::<kind>` / `diagram`) |
+| Category | Dialects (`doc::*` / `general::*` / `uml::*`) |
 |---|---|
+| **Documentation** | `doc::prd`, `doc::design`, `doc::rfc`, `doc::runbook` |
+| **General** | `general::mindmap`, `diagram "..."` (dialect-free generic diagrams) |
 | **Behavioral** | `sequence_diagram`, `activity_diagram`, `state_machine` / `protocol_state_machine`, `use_case_diagram`, `communication_diagram`, `interaction_overview_diagram`, `timing_diagram` |
 | **Structural** | `class_diagram`, `component_diagram`, `composite_structure_diagram`, `deployment_diagram`, `object_diagram`, `package_diagram`, `profile_diagram` |
-| **General** | `diagram "..."` (dialect-free generic diagrams) |
 
 ---
 

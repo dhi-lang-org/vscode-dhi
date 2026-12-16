@@ -1,0 +1,180 @@
+dialect doc;
+
+doc::rfc "Distributed Event Mesh & Transactional Outbox" {
+    schema {
+        link sequence flows::outbox_relay as OutboxSeq;
+        link state_machine flows::delivery_state as DeliveryState;
+        link mindmap flows::topology_map as TopologyMap;
+
+        goal @ZeroLostEvents "Zero Lost Domain Events" {
+            summary "Guarantee atomic persistence of business state and domain events inside a single ACID transaction.";
+        }
+
+        non_goal @CrossRegionActiveActive "Cross-Region Active-Active Writes" {
+            summary "Multi-region active-active event ordering is deferred to Phase 3.";
+        }
+
+        persona @PlatformSRE "Platform SRE" {
+            summary "Operates relay workers, monitors replication lag, and replays dead-letter partitions.";
+        }
+
+        req must @REQ01 "Atomic Outbox Commit" {
+            summary "Producers MUST write domain entities and outbox records in the same database transaction.";
+            acceptance "Zero orphaned domain mutations when broker is unreachable for 15 minutes.";
+            goals "@ZeroLostEvents";
+        }
+
+        req should @REQ02 "Idempotent Consumer Deduplication" {
+            summary "Consumers SHOULD deduplicate incoming CloudEvents by event_id within a 7-day sliding window.";
+            acceptance "Duplicate broker redeliveries produce zero duplicate side effects.";
+            goals "@ZeroLostEvents";
+        }
+
+        decision accepted @ADR01 "Use Transactional Outbox + CDC Relay" {
+            rationale "Eliminates dual-write race conditions between PostgreSQL commits and Kafka/NATS publishing without 2PC.";
+        }
+
+        decision accepted @ADR02 "Partition Ordering by Aggregate Root ID" {
+            rationale "Hashing partition keys on aggregate_id preserves strict per-entity causal order while scaling horizontally.";
+        }
+
+        metric @RelayP99 "Outbox Relay P99 Lag" {
+            target "< 250ms";
+            measure "Time elapsed from DB transaction commit to broker publish acknowledgement.";
+        }
+
+        metric @DeliverySLO "End-to-End Delivery SLO" {
+            target "99.99%";
+            measure "Percentage of committed events delivered within 2 seconds over a 30-day window.";
+        }
+
+        risk @WalBloat "WAL Slot Retention Bloat" {
+            impact "High — stalled CDC readers can retain PostgreSQL WAL segments and exhaust primary disk.";
+        }
+
+        risk @PoisonPill "Poison-Pill Deserialization Loops" {
+            impact "Medium — malformed schema versions block partition progress unless routed to DLQ after 8 attempts.";
+        }
+
+        query resolved @PayloadFormat "Canonical Envelope Format" {
+            question "Should internal mesh events use CloudEvents v1.0 JSON or raw Protobuf envelopes?";
+            answer "Use CloudEvents v1.0 headers with Protobuf binary payloads and Schema Registry IDs.";
+        }
+
+        query open @RetentionWindow "Dead-Letter Retention Policy" {
+            question "Should DLQ topics retain failed events for 14 days or 30 days before cold archival?";
+        }
+
+        group @ArchWalkthrough "Architecture Review Path" {
+            bookmark @ExecStart "Executive Summary" { target @ExecSummary; }
+            bookmark @RelayRef "Relay Sequence" { target @RelayPipeline; }
+            bookmark @OpsRef "Operational Readiness" { target @OperationalReadiness; }
+            tracemark @EventJourney "End-to-End Event Lifecycle";
+        }
+
+        markup highlight @WalWarningNote [color: amber] {
+            target @RiskMitigation;
+            quote  "automated guardrails";
+            note   "Alert SRE at 60% WAL disk threshold and auto-shed non-critical analytics consumers.";
+        }
+
+        markup underline @AcidGuarantee [color: sky] {
+            target @ExecSummary;
+            quote  "dual-write problem";
+            note   "Core invariant verified in chaos suite.";
+        }
+
+        section @ExecSummary "Executive Summary & Problem Statement" {
+            prose "Modern microservices frequently fail on the **dual-write problem**: updating a service database and publishing an event to a message broker as two separate network calls. If the process crashes or the broker times out between those two operations, downstream projections drift silently.";
+            prose "This architecture enforces **${@ZeroLostEvents.summary}** under a single ACID transaction. By combining ${@ADR01.rationale}, teams achieve `${@DeliverySLO.target}` reliability with `${@RelayP99.target}` relay latency.";
+            callout note "Scope: Applies to all Tier-1 transactional services (Orders, Billing, Ledger, Inventory). ${@CrossRegionActiveActive.summary}";
+            render @ZeroLostEvents;
+            render @CrossRegionActiveActive;
+            render @PlatformSRE;
+        }
+
+        section @RequirementsSection "Functional & Reliability Requirements" {
+            prose "Every service onboarding onto the Event Mesh MUST satisfy the durability and deduplication contracts below before production cutover.";
+            render @REQ01;
+            render @REQ02;
+            render @RelayP99;
+            render @DeliverySLO;
+            embed @CapabilityMap "Event Mesh Capability Mind-Map" TopologyMap;
+        }
+
+        section @RelayPipeline "Outbox Relay & State Lifecycle" {
+            prose "Application workers persist events into `outbox_events` inside their domain transaction. An asynchronous CDC Relay polls or tails the replication stream, publishes batched CloudEvents to the mesh broker, and marks rows published.";
+            embed @RelaySeqEmbed "Outbox Relay & Broker Acknowledgement" OutboxSeq;
+            prose "Each outbox record transitions deterministically through `Pending`, `InFlight`, and `Published`, routing unrecoverable failures to the Dead-Letter Queue after eight exponential backoff attempts.";
+            embed @StateEmbed "Outbox Message Lifecycle State Machine" DeliveryState;
+        }
+
+        section @DesignDecisions "Key Architecture Decisions & Open Questions" {
+            prose "The following decisions establish our serialization, partitioning, and failure-isolation boundaries across producers and consumers.";
+            render @ADR01;
+            render @ADR02;
+            render @PayloadFormat;
+            render @RetentionWindow;
+
+            tabs @ProducerSDK {
+                tab "Rust (SQLx)" {
+                    code rust "let mut tx = pool.begin().await?;\norder_repo::insert(&mut tx, &order).await?;\noutbox::enqueue(&mut tx, \"orders.created\", &order.id, &payload).await?;\ntx.commit().await?;";
+                }
+                tab "TypeScript" {
+                    code ts "await db.transaction(async (tx) => {\n  await tx.insert(orders).values(order);\n  await enqueueOutbox(tx, { topic: \"orders.created\", key: order.id, payload });\n});";
+                }
+            }
+        }
+
+        section @RiskMitigation "Operational Risks & Mitigation Matrix" {
+            prose "While the outbox pattern eliminates dual-write inconsistency, **WAL retention** (${@WalBloat.impact}) and schema drift introduce operational failure modes that require automated guardrails.";
+            render @WalBloat;
+            render @PoisonPill;
+
+            table @SloBudgetTable "Latency & Error Budget Allocation" {
+                cols ["Stage", "P50 Budget", "P99 Budget", "Owner"];
+                row ["DB Transaction + Outbox Insert", "4ms", "18ms", "Service Team"];
+                row ["CDC / Relay Poll & Batching", "15ms", "95ms", "Platform"];
+                row ["Broker Publish & Quorum Ack", "12ms", "80ms", "Mesh Infra"];
+                row ["Consumer Dedup & Projection", "20ms", "120ms", "Downstream"];
+            }
+        }
+
+        section @OperationalReadiness "Rollout Plan & Production Readiness" {
+            prose "Rollout proceeds in three gated phases with automated shadow-topic parity checks before legacy dual-write publishers are decommissioned.";
+
+            steps @RolloutPlan {
+                step "Phase 1: Dual-Write Shadowing" {
+                    prose "Deploy `outbox_events` migration and mirror events to `shadow.orders.*` without shifting consumer traffic.";
+                }
+                step "Phase 2: Consumer Cutover" {
+                    prose "Enable idempotent consumer deduplication (`${@REQ02.summary}`) and switch read projections to mesh topics.";
+                }
+                step "Phase 3: Legacy Decommission" {
+                    prose "Remove direct broker calls from request handlers and enforce outbox-only CI lint rules.";
+                }
+            }
+
+            checklist @GoLiveChecklist "Production Cutover Checklist" {
+                item done "Outbox table composite index on (published_at, created_at) verified";
+                item done "Schema Registry compatibility mode set to BACKWARD_TRANSITIVE";
+                item open "WAL retention alert wired to PagerDuty (< 60% disk)";
+                item open "Chaos test: 15-minute broker partition recovery passed";
+            }
+
+            details @OutboxDDL "Reference PostgreSQL Outbox DDL & Indexes" {
+                code sql "CREATE TABLE outbox_events (\n  id UUID PRIMARY KEY,\n  aggregate_id TEXT NOT NULL,\n  event_type TEXT NOT NULL,\n  payload BYTEA NOT NULL,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  published_at TIMESTAMPTZ\n);\nCREATE INDEX idx_outbox_unpublished ON outbox_events (created_at) WHERE published_at IS NULL;";
+            }
+        }
+    }
+
+    flow {
+        #[doc::tracemark(@EventJourney)]
+        {
+            ExecSummary -> OutboxSeq::OrderSvc : "1. Service commits domain state + outbox row";
+            OutboxSeq::OrderSvc -> OutboxSeq::Relay : "2. CDC Relay claims unpublished batch";
+            OutboxSeq::Relay -> DeliveryState::Published : "3. Broker acks CloudEvent within 250ms";
+            DeliveryState::Published -> OperationalReadiness : "4. Downstream consumer deduplicates & projects";
+        }
+    }
+}

@@ -18,8 +18,6 @@ uml::timing_diagram "SPI Sensor Bus Wake-Up & Telemetry Protocol" {
             state initial @IDLE;
             state @ASSERTED;
         }
-
-        value_line hex @DataBus;
     }
 
     flow {
@@ -38,6 +36,14 @@ uml::timing_diagram "SPI Sensor Bus Wake-Up & Telemetry Protocol" {
         }
 
         HostMpu -[send: 10ms, recv: 12ms]-> SensorNode: "WAKEUP_PULSE";
-        HostMpu -[send: 14ms, recv: 15ms]-> SpiBus: "CS_ACTIVE";
+        HostMpu -[send: 14ms, recv: 15ms]-> SpiBus;
+    }
+
+    layout {
+        reference tracks: column [gap: 44, align: start] {
+            timeline @HostMpu;
+            timeline @SensorNode;
+            timeline @SpiBus;
+        }
     }
 }

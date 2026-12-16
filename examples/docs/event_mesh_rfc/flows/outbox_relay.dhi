@@ -1,0 +1,32 @@
+dialect uml;
+
+uml::sequence_diagram "Outbox Relay & Broker Ack" {
+    schema {
+        lifeline service @OrderSvc [label: "Order Service"];
+        lifeline database @OutboxDB [label: "Outbox Table"];
+        lifeline service @Relay [label: "CDC Relay"];
+        lifeline queue @MeshBroker [label: "Event Mesh"];
+    }
+
+    flow {
+        OrderSvc.commit {
+            -> OutboxDB.insert : "TX: Save Order + Outbox Row" => "Committed";
+        }
+        Relay.poll {
+            -> OutboxDB.fetch : "SELECT UNPUBLISHED LIMIT 250" => "Batch[N]";
+            -> MeshBroker.publish : "Publish CloudEvent (idempotent_id)" => "Broker Ack";
+            -> OutboxDB.markSent : "UPDATE published_at = NOW()" => "Acked";
+        }
+    }
+
+    layout {
+        let TRACK_GAP = 72;
+
+        reference tracks: row [gap: TRACK_GAP] {
+            lifeline @OrderSvc;
+            lifeline @OutboxDB;
+            lifeline @Relay;
+            lifeline @MeshBroker;
+        }
+    }
+}
