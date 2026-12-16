@@ -16,3 +16,6 @@
 
 # Allowed public DHI diagram examples (.dhi only)
 !/examples/**/*.dhi
+
+# Allowed public README screenshots (.png only)
+!/assets/**/*.png
