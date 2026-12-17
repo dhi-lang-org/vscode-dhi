@@ -1,6 +1,6 @@
 # DHI Language Support (`v0.2.0`)
 
-> **Public Support & Issue Tracker:** This repository hosts public documentation, changelogs, release notes, issue tracking, and community discussions for the proprietary **DHI Language Support** VS Code extension.
+> **Public Support & Issue Tracker:** This repository hosts public documentation, changelogs, release notes, issue tracking, and community discussions for the **DHI Language Support** VS Code extension.
 
 > **Living Diagrams & Technical Documentation as Code (`.dhi`)** — powered by an in-extension **WebAssembly** compiler and layout engine. Zero external CLI, runtime, or server installation required.
 
@@ -69,8 +69,8 @@ Open any `.dhi` file and run **DHI: Show Diagram Preview** (`dhi.showPreview`) f
 - **Read-Only Canvas**: Diagram previews are read-only in `v0.2.0`; edit `.dhi` source files directly for live updates.
 - **VS Code Theme Only**: Diagrams and living docs adapt automatically to your active VS Code Light, Dark, or High-Contrast theme.
 - **Layout & Edge Routing (Preview)**: Complex or dense topologies are actively being improved in upcoming releases.
-- **Saved Local Files**: Language features activate for saved local `.dhi` files (`file://`), with multi-file `use` / `link` resolution across workspace `.dhi` files.
-- **Proprietary Early Access**: See the bundled `LICENSE` file for terms of use.
+- **Saved Local Files Only**: Diagnostics, completions, hover, and go-to-definition require `.dhi` files to be saved on local disk (`file://`)—unsaved untitled buffers and virtual/remote tabs are not supported yet. Multi-file `use` / `link` resolution works across saved `.dhi` files in the workspace.
+- **Early Access**: See the bundled `LICENSE` file for terms of use.
 
 ---
 
