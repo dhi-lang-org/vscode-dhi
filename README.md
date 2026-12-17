@@ -66,14 +66,10 @@ Open any `.dhi` file and run **DHI: Show Diagram Preview** (`dhi.showPreview`) f
 
 ## Preview Scope & Known Limitations
 
-- **Read-Only Canvas**: The diagram preview is read-only in `v0.1.0`; interactive canvas editing will be available in a future release. Edit `.dhi` source files directly for live updates.
-- **VS Code Theme Only**: Custom `theme { ... }` styling blocks are deferred from canvas rendering in this alpha preview; diagrams adapt automatically to your VS Code theme.
-- **Layout & Edge Routing (Alpha)**: The layout engine and orthogonal edge router handle basic diagram connectivity, but complex or dense topologies still have rough routes/spacing and need significant improvements in upcoming releases.
-- **No Export Yet**: Exporting diagrams to SVG, PNG, or HTML from the preview panel is not included in `v0.1.0`.
-- **Partial Multi-File (`use ...`) Support**: Cross-file imports are experimental (up to 100 workspace `.dhi` files, limited to compilation, diagnostics, completions, and go-to-definition; hover, formatting, symbols, and code actions run single-file).
-- **Saved Local Files Only**: Language features (diagnostics, completions, hover, go-to-definition) activate only for saved local `.dhi` files (`file://`), not unsaved untitled buffers.
-- **Single Preview Panel**: One shared diagram preview panel updates automatically as you switch between `.dhi` editors rather than pinning separate side-by-side panels per file.
-- **UML + Generic Dialects Only**: Includes the 14 UML dialects and generic `diagram` blocks; SysML and other upcoming domains are not included yet.
+- **Read-Only Canvas**: Diagram previews are read-only in `v0.2.0`; edit `.dhi` source files directly for live updates.
+- **VS Code Theme Only**: Diagrams and living docs adapt automatically to your active VS Code Light, Dark, or High-Contrast theme.
+- **Layout & Edge Routing (Preview)**: Complex or dense topologies are actively being improved in upcoming releases.
+- **Saved Local Files**: Language features activate for saved local `.dhi` files (`file://`), with multi-file `use` / `link` resolution across workspace `.dhi` files.
 - **Proprietary Early Access**: See the bundled `LICENSE` file for terms of use.
 
 ---
