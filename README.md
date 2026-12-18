@@ -1,4 +1,4 @@
-# DHI Language Support (`v0.2.0`)
+# DHI Language Support (`v0.2.0 Alpha`)
 
 > **Public Support & Issue Tracker:** This repository hosts public documentation, changelogs, release notes, issue tracking, and community discussions for the **DHI Language Support** VS Code extension.
 
@@ -25,7 +25,7 @@
 
 ## Supported Diagram Dialects
 
-DHI `v0.2.0` supports **Living Documentation (`dialect doc;`)**, **Mind-Maps (`general::mindmap`)**, **14 UML dialects**, and **Generic Diagrams**:
+DHI `v0.2.0 Alpha` supports **Living Documentation (`dialect doc;`)**, **Mind-Maps (`general::mindmap`)**, **14 UML dialects**, and **Generic Diagrams**:
 
 | Category | Dialects (`doc::*` / `general::*` / `uml::*`) |
 |---|---|
@@ -66,7 +66,7 @@ Open any `.dhi` file and run **DHI: Show Diagram Preview** (`dhi.showPreview`) f
 
 ## Preview Scope & Known Limitations
 
-- **Read-Only Canvas**: Diagram previews are read-only in `v0.2.0`; edit `.dhi` source files directly for live updates.
+- **Read-Only Canvas**: Diagram previews are read-only in `v0.2.0 Alpha`; edit `.dhi` source files directly for live updates.
 - **VS Code Theme Only**: Diagrams and living docs adapt automatically to your active VS Code Light, Dark, or High-Contrast theme.
 - **Layout & Edge Routing (Preview)**: Complex or dense topologies are actively being improved in upcoming releases.
 - **Saved Local Files Only**: Diagnostics, completions, hover, and go-to-definition require `.dhi` files to be saved on local disk (`file://`)—unsaved untitled buffers and virtual/remote tabs are not supported yet. Multi-file `use` / `link` resolution works across saved `.dhi` files in the workspace.

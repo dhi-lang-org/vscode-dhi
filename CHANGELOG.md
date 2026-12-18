@@ -2,7 +2,7 @@
 
 All notable changes to the **DHI Language Support** extension are documented in this file.
 
-## [0.2.0] - 2026-12-16
+## [0.2.0] - 2026-12-16 (Alpha / Early Preview)
 
 ### Added
 - **Living Technical Documentation (`dialect doc;`)**: Author PRDs, Architecture Design Docs (`doc::design`), ADRs, requirements, metrics, risks, queries, tables, checklists, code tabs, rollout steps, and embedded diagrams in a single type-checked `.dhi` workspace.
