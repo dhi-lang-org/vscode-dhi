@@ -2,6 +2,16 @@
 
 All notable changes to the **DHI Language Support** extension are documented in this file.
 
+## [0.3.0] - 2026-12-18 (Alpha / Early Preview)
+
+### Added
+- **EBNF Railroad Diagrams (`general::ebnf` / `RFC-033`)**: Full compiler, LSP, TextMate syntax highlighting, and interactive railroad canvas support for `rule [skip]`, `literal`, `ref`, `range`, `special`, `empty`, `choice`, `optional`, `repeat [optional]` + `separator`, `except`, visual `group`s, `use general::ascii` / `general::unicode`, routed cross-rule `ebnfFlow` edges, and static grammar diagnostics (`E930`–`E934`, `W120`–`W122`).
+- **Recursive Railroad Solver & Routed Cross-Rule Flows**: Deterministic `MeasuredBox` railroad layout inside rule cards combined with kinematic group/note placement and orthogonal obstacle-avoiding `ebnfFlow` edges.
+- **Universal `dialect doc;` Diagram Embedding**: Support for all 18 `LinkKind` keywords/aliases and symbol collection across all UML, General, Generic, and Documentation diagrams.
+
+### Fixed
+- **WebKit / iOS Safari `<foreignObject>` Edge Label Positioning**: Eliminated `<g transform="translate(...)">` wrappers and `backdrop-filter` inside SVG edge `<foreignObject>` labels so straight-edge labels render accurately on mobile WebKit as well as desktop browsers.
+
 ## [0.2.0] - 2026-12-16 (Alpha / Early Preview)
 
 ### Added

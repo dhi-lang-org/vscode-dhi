@@ -1,4 +1,4 @@
-# DHI Language Support (`v0.2.0 Alpha`)
+# DHI Language Support (`v0.3.0 Alpha`)
 
 > **Public Support & Issue Tracker:** This repository hosts public documentation, changelogs, release notes, issue tracking, and community discussions for the **DHI Language Support** VS Code extension.
 
@@ -16,7 +16,7 @@
 
 - **Type-Checked Living Documentation (`dialect doc;`)**: Write PRDs, Architecture Design Docs (`doc::design`), ADRs, Requirements, Metrics, Risks, Checklists, and Code Tabs with **live embedded diagrams**, **cross-file interpolation** (`${@ADR01.rationale}`), and **0 broken links** verified by the compiler.
 - **Interactive Reader Experience**: Segmented sidebar (`Outline` | `Marks` | `Notes`), **Topic Mind-Map** modal, **Tracemark** step-by-step walkthroughs, and **W3C-anchored reader highlights & notes** (plus team-shared `.dhi` `markup` with LSP Quick-Fixes).
-- **14 UML Dialects + Mind-Maps + Generic Diagrams**: Compile Sequence, Activity, State Machine, Timing, Class, Component, Deployment, Mind-Map (`general::mindmap`), and generic diagrams side-by-side.
+- **14 UML Dialects + Mind-Maps + EBNF Railroad + Generic Diagrams**: Compile Sequence, Activity, State Machine, Timing, Class, Component, Deployment, Mind-Map (`general::mindmap`), EBNF Railroad (`general::ebnf`), and generic diagrams side-by-side.
 - **Zero-Setup Bundled Compiler (WASM)**: Compiles `.dhi` files directly inside the extension host with real-time diagnostics, hover info, completions, document symbols, semantic tokens, code actions, and go-to-definition.
 - **VS Code Adaptive Theming**: Automatically follows your active VS Code Light, Dark, or High-Contrast color theme.
 - **Markdown Fenced Code Block Highlighting**: Syntax highlighting for ```` ```dhi ```` blocks in Markdown files.
@@ -25,12 +25,12 @@
 
 ## Supported Diagram Dialects
 
-DHI `v0.2.0 Alpha` supports **Living Documentation (`dialect doc;`)**, **Mind-Maps (`general::mindmap`)**, **14 UML dialects**, and **Generic Diagrams**:
+DHI `v0.3.0 Alpha` supports **Living Documentation (`dialect doc;`)**, **Mind-Maps (`general::mindmap`)**, **EBNF Railroad Diagrams (`general::ebnf`)**, **14 UML dialects**, and **Generic Diagrams**:
 
 | Category | Dialects (`doc::*` / `general::*` / `uml::*`) |
 |---|---|
 | **Documentation** | `doc::prd`, `doc::design`, `doc::rfc`, `doc::runbook` |
-| **General** | `general::mindmap`, `diagram "..."` (dialect-free generic diagrams) |
+| **General** | `general::mindmap`, `general::ebnf`, `diagram "..."` (dialect-free generic diagrams) |
 | **Behavioral** | `sequence_diagram`, `activity_diagram`, `state_machine` / `protocol_state_machine`, `use_case_diagram`, `communication_diagram`, `interaction_overview_diagram`, `timing_diagram` |
 | **Structural** | `class_diagram`, `component_diagram`, `composite_structure_diagram`, `deployment_diagram`, `object_diagram`, `package_diagram`, `profile_diagram` |
 

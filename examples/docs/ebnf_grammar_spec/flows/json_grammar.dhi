@@ -1,0 +1,56 @@
+dialect general;
+
+use general::ascii;
+
+general::ebnf "JSON Value Grammar" {
+    schema {
+        rule skip @Whitespace [label: "JSON whitespace"] {
+            ref ascii::Whitespace;
+        }
+
+        group @Core [label: "Core Productions"] {
+            rule @JsonValue [label: "Top-level JSON value"] {
+                choice {
+                    ref JsonObject;
+                    ref JsonArray;
+                    literal "string";
+                    literal "number";
+                    literal "true";
+                    literal "false";
+                    literal "null";
+                }
+            }
+
+            rule @JsonObject [label: "Key-value object"] {
+                literal "{";
+                repeat optional {
+                    literal "string";
+                    literal ":";
+                    ref JsonValue;
+                    separator {
+                        literal ",";
+                    }
+                }
+                literal "}";
+            }
+
+            rule @JsonArray [label: "Ordered element list"] {
+                literal "[";
+                repeat optional {
+                    ref JsonValue;
+                    separator {
+                        literal ",";
+                    }
+                }
+                literal "]";
+            }
+        }
+    }
+
+    flow {
+        JsonValue -> JsonObject [label: "object"];
+        JsonValue -> JsonArray [label: "array"];
+        JsonObject -> JsonValue [label: "value"];
+        JsonArray -> JsonValue [label: "element"];
+    }
+}

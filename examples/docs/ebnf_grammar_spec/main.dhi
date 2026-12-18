@@ -1,0 +1,28 @@
+dialect doc;
+
+doc::spec "RFC 8259 JSON Grammar Specification" {
+    schema {
+        link ebnf flows::json_grammar as JsonGrammar;
+
+        goal @UnambiguousGrammar "Unambiguous Recursive Grammar" {
+            summary "Provide a concise, verifiable railroad specification for RFC 8259 JSON values, objects, and arrays.";
+        }
+
+        req must @REQ01 "Strict Trailing Comma Prohibition" {
+            summary "JSON objects and arrays MUST NOT allow trailing commas after the final element.";
+            acceptance "The repeat optional separator ',' enforces strict delimiter placement between items.";
+            goals "@UnambiguousGrammar";
+        }
+
+        section @Overview "Overview & Requirements" {
+            prose "This living specification embeds a `general::ebnf` railroad diagram compiled directly by the DHI toolchain into `krama-ebnf/v1` and rendered inside `DocCanvas`.";
+            render @UnambiguousGrammar;
+            render @REQ01;
+        }
+
+        section @SyntaxRailroad "Syntax Railroad Diagram" {
+            prose "The embedded railroad below models `JsonValue`, `JsonObject`, and `JsonArray` with whitespace skipping and cross-rule `flow` edges.";
+            embed @JsonGrammarEmbed "RFC 8259 JSON Railroad" JsonGrammar;
+        }
+    }
+}

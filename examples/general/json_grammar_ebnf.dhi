@@ -1,0 +1,150 @@
+dialect general;
+
+use general::ascii;
+use general::unicode;
+
+general::ebnf "JSON Grammar (RFC 8259)" {
+    schema {
+        rule skip @Whitespace [label: "Insignificant JSON whitespace"] {
+            ref ascii::Whitespace;
+        }
+
+        group @Containers [label: "Composite Values"] {
+            rule @JsonValue [label: "Top-level JSON value"] {
+                choice {
+                    ref JsonObject;
+                    ref JsonArray;
+                    ref JsonString;
+                    ref JsonNumber;
+                    ref JsonBool;
+                    literal "null";
+                }
+            }
+
+            rule @JsonObject [label: "Key-value object"] {
+                literal "{";
+                repeat optional {
+                    ref JsonMember;
+                    separator {
+                        literal ",";
+                    }
+                }
+                literal "}";
+            }
+
+            rule @JsonMember [label: "Object member pair"] {
+                ref JsonString;
+                literal ":";
+                ref JsonValue;
+            }
+
+            rule @JsonArray [label: "Ordered element list"] {
+                literal "[";
+                repeat optional {
+                    ref JsonValue;
+                    separator {
+                        literal ",";
+                    }
+                }
+                literal "]";
+            }
+        }
+
+        group @Primitives [label: "Scalar & Lexical Tokens"] {
+            rule @JsonString [atomic: true, label: "Double-quoted Unicode string"] {
+                literal "\"";
+                repeat optional {
+                    choice {
+                        except {
+                            ref unicode::Letter;
+                            choice {
+                                literal "\"";
+                                literal "\\";
+                            }
+                        }
+                        sequence [immediate: true] {
+                            literal "\\";
+                            choice {
+                                literal "\"";
+                                literal "\\";
+                                literal "/";
+                                literal "b";
+                                literal "f";
+                                literal "n";
+                                literal "r";
+                                literal "t";
+                            }
+                        }
+                    }
+                }
+                literal "\"";
+            }
+
+            rule @JsonNumber [atomic: true, label: "RFC 8259 numeric literal"] {
+                optional {
+                    literal "-";
+                }
+                choice {
+                    literal "0";
+                    sequence {
+                        range "1".."9";
+                        repeat optional {
+                            ref ascii::Digit;
+                        }
+                    }
+                }
+                optional {
+                    sequence {
+                        literal ".";
+                        repeat {
+                            ref ascii::Digit;
+                        }
+                    }
+                }
+                optional {
+                    sequence {
+                        choice {
+                            literal "e";
+                            literal "E";
+                        }
+                        optional {
+                            choice {
+                                literal "+";
+                                literal "-";
+                            }
+                        }
+                        repeat {
+                            ref ascii::Digit;
+                        }
+                    }
+                }
+            }
+
+            rule @JsonBool [label: "Boolean literal"] {
+                choice {
+                    literal "true";
+                    literal "false";
+                }
+            }
+        }
+
+        note @RfcNote [on: JsonValue, pos: right] "Entry rule for RFC 8259 JSON documents.";
+    }
+
+    flow {
+        JsonValue -> JsonObject [label: "object"];
+        JsonValue -> JsonArray [label: "array"];
+        JsonValue -> JsonString [label: "string"];
+        JsonValue -> JsonNumber [label: "number"];
+        JsonValue -> JsonBool [label: "boolean"];
+        JsonObject -> JsonMember [label: "member"];
+        JsonMember -> JsonString [label: "key"];
+    }
+
+    layout {
+        reference rules: row [gap: [col: 120], align: top] {
+            group @Containers;
+            group @Primitives;
+        }
+    }
+}

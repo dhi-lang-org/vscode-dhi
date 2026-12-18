@@ -1,0 +1,101 @@
+dialect general;
+use core::meta;
+
+general::mindmap "Checkout Platform Architecture" {
+    schema {
+        let PILL_TOPIC = [badge: "CORE"];
+
+        topic central @Checkout "Checkout Platform" [subtitle: "v2.4 Multi-Region"];
+
+        topic card @Ingestion "API Ingestion" [...PILL_TOPIC];
+        topic rounded @Gateway "Edge Gateway" [subtitle: "Rate limit + TLS"];
+        topic rounded @IdemCheck "Idempotency Filter";
+
+        #[meta::owner(team: "Payments")]
+        group dashed @StorageCluster "Durable State" {
+            topic card @RedisCache "Redis Cluster" [subtitle: "Hot-key dedup (24h)"];
+            topic card @LedgerDB "PostgreSQL Ledger" [subtitle: "ACID Outbox"];
+        }
+
+        topic underline @RiskEngine "Fraud & Risk Scoring";
+        topic @VelocityRules "Velocity Checks";
+        topic @MLClassifier "Async ML Scorer";
+
+        floating cloud @DRNote "Run chaos failover drill every quarter" [badge: "OPS"];
+    }
+
+    flow {
+        // Hierarchy branches
+        Checkout -> Ingestion;
+        Ingestion -> Gateway;
+        Ingestion -> IdemCheck;
+
+        Checkout -> RedisCache;
+        Checkout -> LedgerDB;
+
+        Checkout -> RiskEngine;
+        RiskEngine -> VelocityRules;
+        RiskEngine -> MLClassifier;
+
+        // Cross-branch semantic links
+        IdemCheck -[id: @RedisLookup]-> dashed RedisCache : "1. hot lookup";
+        IdemCheck -> dashed LedgerDB : "2. fallback commit";
+        VelocityRules <-> MLClassifier : "feature stream";
+    }
+
+    layout {
+        let HORIZ_GAP = 140;
+        let STACK_GAP = 32;
+
+        reference spine: row [gap: HORIZ_GAP, align: middle] {
+            topic @Checkout;
+        }
+
+        branch storage_col: column [gap: STACK_GAP, align: right] {
+            topic @RedisCache;
+            topic @LedgerDB;
+        }
+
+        branch right_parents: column [gap: 104, align: left] {
+            topic @Ingestion;
+            topic @RiskEngine [offset: [y: 12]];
+        }
+
+        branch ingestion_leaves: column [gap: STACK_GAP, align: left] {
+            topic @Gateway;
+            topic @IdemCheck;
+        }
+
+        branch risk_leaves: column [gap: 48, align: left] {
+            topic @VelocityRules;
+            topic @MLClassifier;
+        }
+
+        joint storage_bridge: row [gap: HORIZ_GAP, align: middle] {
+            topic @RedisCache;
+            topic @Checkout;
+        }
+
+        joint right_bridge: row [gap: HORIZ_GAP, align: middle] {
+            topic @Checkout;
+            topic @Ingestion;
+        }
+
+        joint ingestion_bridge: row [gap: HORIZ_GAP, align: middle] {
+            topic @Ingestion;
+            topic @Gateway;
+        }
+
+        joint risk_bridge: row [gap: HORIZ_GAP, align: middle] {
+            topic @RiskEngine;
+            topic @VelocityRules;
+        }
+
+        floating @DRNote [offset: [x: 40, y: -150]];
+    }
+
+    theme {
+        topic @Checkout: [border_radius: 999, font_weight: 700];
+        edge @RedisLookup: [stroke_dasharray: "5 4"];
+    }
+}
